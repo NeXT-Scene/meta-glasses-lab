@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "vdk-docs": {
+      "type": "stdio",
+      "command": "/Users/musofan/Documents/GitHub/meta-glasses-lab/repos/visor-kit/tools/cli/build/install/visor/bin/visor",
+      "args": [
+        "docs-mcp"
+      ],
+      "env": {}
+    }
+  }
+}

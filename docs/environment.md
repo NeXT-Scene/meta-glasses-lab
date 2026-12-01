@@ -8,29 +8,25 @@
 | Gradle | 9.7.1（wrapper 自动下载） | — |
 | Android SDK | 已装 | `~/Library/Android/sdk` |
 | Xcode | 26.x（DAT iOS 需要 26.4+） | App Store |
-| Python | 3.11（项目 `.venv`） | `~/hermes-workspace/meta-rayban-dev/.venv` |
+| Python | 3.11（项目 `.venv`） | `~/Documents/GitHub/meta-glasses-lab/.venv` |
 | Node | 24.x | 系统 |
 | 设备 | Pixel 8 Pro（Android 13, husky, `3A231FDJG0008A`） | adb |
 
 ## 一、官方 DAT 仓库
 
 ```bash
-mkdir -p ~/hermes-workspace/meta-rayban-dev && cd ~/hermes-workspace/meta-rayban-dev
-git clone https://github.com/NeXT-Scene/meta-wearables-dat-android
-git clone https://github.com/NeXT-Scene/meta-wearables-dat-ios
+cd ~/Documents/GitHub/meta-glasses-lab
+git submodule update --init --recursive
 # upstream 同步
-git -C meta-wearables-dat-android remote add upstream https://github.com/meta/meta-wearables-dat-android
-git -C meta-wearables-dat-ios     remote add upstream https://github.com/meta/meta-wearables-dat-ios
+git -C repos/meta-wearables-dat-android remote add upstream https://github.com/meta/meta-wearables-dat-android
 ```
 
 ### AI 辅助插件（在项目根目录跑，别在子目录）
 
 ```bash
-cd ~/hermes-workspace/meta-rayban-dev
-bash meta-wearables-dat-android/install-skills.sh claude     # → mwdat-android 插件 + mockdevice MCP
-bash meta-wearables-dat-android/install-skills.sh cursor     # → .cursor/rules/ ×15
-bash meta-wearables-dat-ios/install-skills.sh claude         # iOS 插件
-bash meta-wearables-dat-ios/install-skills.sh cursor
+cd ~/Documents/GitHub/meta-glasses-lab
+bash repos/meta-wearables-dat-android/install-skills.sh claude     # → mwdat-android 插件 + mockdevice MCP
+bash repos/meta-wearables-dat-android/install-skills.sh cursor     # → .cursor/rules/ ×15
 ls .cursor/rules | wc -l   # 应为 15
 ```
 

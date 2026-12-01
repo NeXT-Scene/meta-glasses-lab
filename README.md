@@ -14,36 +14,37 @@ Meta Ray-Ban Display（代号 `greatwhite`）智能眼镜开发工作区。覆�
 | 模拟器 | Chrome 键盘 | MockDeviceKit | `visor fake` 浏览器模拟器 |
 | 合规 | 可上架 | 可上架 | 仅自用/小范围 |
 
-## 本地仓库
+## 本地仓库（统一工作区）
 
 ```
-~/hermes-workspace/meta-rayban-dev/
-├── meta-wearables-dat-android      ← github.com/NeXT-Scene/meta-wearables-dat-android (fork)
-├── meta-wearables-dat-ios          ← github.com/NeXT-Scene/meta-wearables-dat-ios (fork)
-├── visor                           ← github.com/NeXT-Scene/visor (fork)
-├── visor-kit                       ← github.com/NeXT-Scene/visor-kit (fork)
-└── .venv                           ← visor-kit Python 客户端（已装）
+~/Documents/GitHub/meta-glasses-lab/
+├── repos/
+│   ├── meta-wearables-dat-android  ← github.com/NeXT-Scene/meta-wearables-dat-android (submodule / fork)
+│   ├── visor                       ← github.com/NeXT-Scene/visor (submodule / fork)
+│   └── visor-kit                   ← github.com/NeXT-Scene/visor-kit (submodule / fork)
+├── .cursor/rules/                  ← DAT 官方 AI 规则 ×15
+├── .mcp.json                       ← vdk-docs MCP
+└── .venv/                          ← visor-kit Python 客户端（已装）
 ```
 
-所有 fork 均配 `remote` → `upstream`，`git fetch upstream` 同步官方更新。
+> 注：`meta-wearables-dat-ios` 仅保留 GitHub fork（`NeXT-Scene/meta-wearables-dat-ios`），本地已精简移除，专注 Android / Visor 开发。所有 submodule 均配 `upstream`，可通过 `git submodule foreach "git fetch upstream"` 同步官方更新。
 
 ## 已验证的状态（可跳过重跑）
 
 ```bash
-# DAT 官方：Android/iOS 全量配置成功
-(cd meta-wearables-dat-android && ./gradlew :samples:assembleDebug)
-(cd meta-wearables-dat-ios && swift build)
+# DAT 官方：Android 全量配置成功
+(cd repos/meta-wearables-dat-android && ./gradlew :samples:assembleDebug)
 
 # Visor：APK 产出 + CLI 产出
-(cd visor && ./gradlew :app:assembleDebug)          # → app/build/outputs/apk/debug/app-debug.apk (92M)
-(cd visor-kit && ./gradlew :cli:installDist)        # → tools/cli/build/install/visor/bin/visor
+(cd repos/visor && ./gradlew :app:assembleDebug)          # → app/build/outputs/apk/debug/app-debug.apk (92M)
+(cd repos/visor-kit && ./gradlew :cli:installDist)        # → tools/cli/build/install/visor/bin/visor
 
 # 无真机：FakeVisor + Python 客户端
-visor-kit/tools/cli/build/install/visor/bin/visor fake --port 8099
+repos/visor-kit/tools/cli/build/install/visor/bin/visor fake --port 8099
 .venv/bin/python -c "import visor_kit; v = await visor_kit.connect_fake(8099); print(await v.call('glasses.status'))"
 
 # 真机：Pixel 8 Pro 已装 Visor（3A231FDJG0008A）
-adb -s 3A231FDJG0008A install -r visor/app/build/outputs/apk/debug/app-debug.apk
+adb -s 3A231FDJG0008A install -r repos/visor/app/build/outputs/apk/debug/app-debug.apk
 ```
 
 ## AI 辅助工具链

@@ -4,14 +4,13 @@
 
 ## 这个仓库是什么
 
-NeXT Scene 的 Meta Ray-Ban Display 眼镜开发工作区：规划、产品设计、文档。**代码不在本仓库**，在四个 fork 里：
+NeXT Scene 的 Meta Ray-Ban Display 眼镜开发工作区：规划、产品设计、文档。代码仓库以 git submodule 形式统一挂载在 `repos/` 下：
 
 | 目录（本地） | GitHub | 用途 |
 |---|---|---|
-| `../meta-rayban-dev/meta-wearables-dat-android` | NeXT-Scene/meta-wearables-dat-android | 官方 DAT SDK（Android/Kotlin） |
-| `../meta-rayban-dev/meta-wearables-dat-ios` | NeXT-Scene/meta-wearables-dat-ios | 官方 DAT SDK（iOS/Swift） |
-| `../meta-rayban-dev/visor` | NeXT-Scene/visor | 第三方 Android 客户端（协议接管） |
-| `../meta-rayban-dev/visor-kit` | NeXT-Scene/visor-kit | VDK：Python/TS/Kotlin 客户端 + CLI + MCP |
+| `repos/meta-wearables-dat-android` | NeXT-Scene/meta-wearables-dat-android | 官方 DAT SDK（Android/Kotlin） |
+| `repos/visor` | NeXT-Scene/visor | 第三方 Android 客户端（协议接管） |
+| `repos/visor-kit` | NeXT-Scene/visor-kit | VDK：Python/TS/Kotlin 客户端 + CLI + MCP |
 
 ## 开工前必读
 

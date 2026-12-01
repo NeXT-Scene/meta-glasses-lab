@@ -1,0 +1,9 @@
+[submodule "repos/meta-wearables-dat-android"]
+	path = repos/meta-wearables-dat-android
+	url = https://github.com/NeXT-Scene/meta-wearables-dat-android
+[submodule "repos/visor"]
+	path = repos/visor
+	url = https://github.com/NeXT-Scene/visor
+[submodule "repos/visor-kit"]
+	path = repos/visor-kit
+	url = https://github.com/NeXT-Scene/visor-kit
