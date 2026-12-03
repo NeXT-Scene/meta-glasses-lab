@@ -1,48 +1,76 @@
-# 开发路线图（给 Codex / Antigravity 的任务分解）
+# Mnesis EgoWear OS · 开发路线图 v2.0
 
-> 每个阶段产出可在本仓库 `apps/` 或独立仓库落地；建议一阶段一个 PR。
+> 对齐 [`docs/product-strategy-v2.md`](product-strategy-v2.md) 与 [`docs/decisions/`](decisions/)（ADR 0001–0004）；建议按阶段推进，一阶段一 PR，PR 描述引用对应 Phase 编号。
 
-## Phase 0 · 环境与工具链（已完成 ✅）
+---
 
-- DAT android/ios fork 与本地构建通过；AI 插件（Claude/Cursor 规则、MockDeviceKit MCP）装好。
-- Visor APK 已构建并安装到 Pixel 8 Pro；FakeVisor + Python 客户端连通。
+## Phase 0 · 基础环境与双模底座（已完成 ✅）
 
-## Phase 1 · Hackathon 0：Hello HUD（1–2 天）
+- **目标：** 跑通 DAT 官方与 Visor/VDK 双栈编译、模拟器与真机调试通道。
+- **已验证产出：**
+  - `repos/meta-wearables-dat-android`（`./gradlew :samples:assembleDebug`）、`repos/visor`（APK 92M）与 `repos/visor-kit`（`visor` CLI）构建通过。
+  - Pixel 8 Pro（`3A231FDJG0008A`）已安装 Visor APK；`.venv` 已安装 `visor_kit` Python 客户端。
+  - AI 辅助链路就绪：`.cursor/rules/` ×15、`meta-wearables` MCP、`mockdevice` MCP、`.mcp.json`（`vdk-docs`）。
 
-目标：在 **FakeVisor 浏览器模拟器** 上跑通端到端最小链路。
+---
 
-- `apps/hello-hud/`：纯 HTML 单文件 Web App，600×600 深色 UI，方向键导航 + Enter 确认。
-- 用 `visor fake` 的 Display 模拟器验收；键盘 = 手势。
-- 验收：浏览器打开即呈现 3 屏卡片，键盘可全程操作。
+## Phase 1 · 公共基础设施与 Phidias 光学交互规范（进行中 🚧）
 
-## Phase 2 · Briefing 卡片注入（Visor 路线，2–3 天）
+- **目标：** 固化双模开发底座、硬件排障手册与 600×600 加色光学设计系统。
+- **核心交付：**
+  - **工具链与底座：** `requirements-dev.txt`、`Makefile`、`tools/fake_visor_daemon.py`（PTY 守护 `visor fake --port 8099`）、`tools/doctor.py`（USB/ADB/Network Door/MIDI/FLOW 8/BRIO/Ollama 诊断）及 `docs/hardware-connection-guide.md`。
+  - **公共 SDK 封装（`apps/shared/`）：** `connector.py`（`connect_auto` 支持 `fake`/`adb`/`network`）、`hud_theme.py`（Phidias 加色风格封装与 `≤ 40` 字红线校验）、`ai_provider.py`（OpenAI/Anthropic/Gemini/Ollama + 离线智能回退）。
+  - **光学设计规范与交互画廊：** `docs/hud-design-system.md` 与零外部构建依赖的 `apps/design-showcase/`（`mix-blend-mode: screen` 真实背景透视模拟 + 方向键/Enter 交互 + 五大场景高保真屏）。
+- **验收标准：**
+  - `http://127.0.0.1:8099/display` 返回 `200`，`visor_kit.connect_fake(8099)` 调用 `glasses.status` 成功。
+  - `apps/design-showcase/index.html` 可直接作为 600×600 Web App 打开，且安全边距（≥ 8%）与字数红线（≤ 40 字）检测生效。
 
-- 用 visor-kit Python 客户端写脚本：向 Briefing 注入自定义卡片（JSON）。
-- `apps/briefing-cards/`：数据来源（Google Calendar / 天气 API）→ 卡片渲染 → 定时刷新。
-- 验收：`visor fake` 中 Briefing 出现自定义卡片；真机 Pixel 8 Pro + Visor 上复现。
+---
 
-## Phase 3 · 第一视角视觉管线（Visor 路线，3–5 天）
+## Phase 2 · 具身遥操驾驶舱与 3D/4D 高斯扫描引导仪（进行中 🚧）
 
-- `visor live` 1080p 流 → 本地 VLM（Ollama / LM Studio）→ 识别结果写回屏幕卡片。
-- `apps/vision-pipeline/`：Python async 管线，支持拍照触发（捏合手势 → `camera.photo`）。
-- 验收：端到端延迟 < 3s；识别结果在模拟器屏上可见。
+- **目标：** 打通 Mnesis Labs 两大核心具身与空间数据采集前端，服务 **Mnesis Daedalus / LeRobot** 与 **DepthCrafter × SpatialForge** 重建管线（见 [ADR-0004](decisions/0004-embodied-teleop-and-4dgs-integration.md)）。
+- **核心交付：**
+  - **具身遥操作盲操驾驶舱（`apps/robotics-cockpit/`）：**
+    - `telemetry_sim.py`：兼容 AIRBOT Play 双臂 12-DOF 关节温度/力矩/夹爪与 LeRobot Episode 状态机，提供可选 WebSocket `rosbridge` 适配器。
+    - `app.py`：捏合启停 Episode、左右滑存废 + `band.buzz` 震动确认、双臂遥测 Briefing Card（含 `chart`）及关节过载红色 HUD + `notify.post` + `voice.speak` 告警。
+  - **3D/4DGS 空间扫描引导仪（`apps/gsplat-scanner/`）：**
+    - `quality_gate.py`：基于 `numpy/PIL` 的拉普拉斯清晰度方差、亮度曝光与 3×12（36 扇区）球面覆盖网格，生成 Next-Best-View 引导与角速度防抖门控。
+    - `app.py`：实时推送 36 扇区进度卡、角速度过快 `band.buzz` 提示，并导出标准 COLMAP / Nerfstudio / DepthCrafter 兼容目录（`transforms.json` + 清晰度清单）。
+- **验收标准：**
+  - `test_robotics_cockpit.py` 与 `test_gsplat_scanner.py` 全绿；`--demo --port 8099` 在 FakeVisor 上正常推送卡片与告警且字数 ≤ 40。
 
-## Phase 4 · 官方化移植（DAT 路线，1–2 周）
+---
 
-- 把 Phase 1–3 验证过的交互照搬到 DAT Android 示例 App（Kotlin, `mwdat-display` + `mwdat-camera`）。
-- 目标：上架可行性评估 + TestFlight/内测分发准备。
-- 验收：Meta 开发者后台项目建立，MockDeviceKit 全交互通过，真机调试通过。
+## Phase 3 · AI 第一视角记忆、Mnesis Bee 与 Fun Lab 创新孵化（进行中 🚧）
 
-## Phase 5 · Neural Band 深度玩法（可选）
+- **目标：** 验证零音频留存个人记忆助手、空间寻物及 3 个 P0 脑洞原型（见 [ADR-0003](decisions/0003-privacy-first-ephemeral-audio-bee.md) 与 [创意目录](creative-ideas-catalog.md)）。
+- **核心交付：**
+  - **第一视角识物与空间记忆（`apps/vision-copilot/`）：** `memory_store.py`（SQLite FTS5 空间物品库）+ `app.py`（拍照帧识物、≤ 40 字三行高对比回显、自然语言寻物检索）。
+  - **Mnesis Bee（`apps/mnesis-bee/`）：** `extractor.py`（零原始音频落盘流式抽取器：To-Do / `.ics` 日程 / 好物雷达 / 人物 CRM + Markdown Daily Digest）+ `app.py`（Mute Zone 开关、`band.buzz` 轻震 + 捏合确认归档）。
+  - **Fun Lab（`apps/fun-lab/`）：** `stage_midi_hud.py`（CoreMIDI / Keystation / MPK Mini / FLOW 8 舞台提词）、`pitch_coach_hud.py`（路演 WPM 与口头禅教练）、`semg_focus_reflex.py`（Neural Band 呼吸番茄钟与手势反应标定）。
+- **验收标准：**
+  - 三组 pytest 全部通过，Mnesis Bee 严格满足零原始音频文件写入，`--demo --port 8099` 端到端链路可用。
 
-- 原始 sEMG 手势自定义映射（双击 = 拍照，旋转 = 翻页）。
-- 手腕运动数据 → 自定义触发器。
+---
 
-## 任务分配建议
+## Phase 4 · 全栈中控台联调与真机实测（Pixel 8 Pro）
 
-| 任务 | 工具 |
-|---|---|
-| Phase 1–2 前端/卡片 | Codex（JS/Python 为主） |
-| Phase 3 视觉管线 | Antigravity（多文件重构 + 异步管线） |
-| Phase 4 DAT 移植 | Antigravity（Kotlin/Swift 大工程） |
-| 所有阶段的 API 查证 | meta-wearables MCP + vdk-docs MCP |
+- **目标：** 构建桌面研发演武场中控台，并在真机（Pixel 8 Pro `3A231FDJG0008A` + 配对 `greatwhite` 眼镜）上完成端到端走查。
+- **核心交付：**
+  - **研发中控台（`apps/mission-control/`）：** FastAPI（`127.0.0.1:8765`）聚合硬件诊断、一键触发五大应用 Demo、实时中英文对话注入 Mnesis Bee、交互触发机械臂过载与高斯扫描打卡，并静态挂载 `/design-showcase`。
+  - **真机实测闭环：** 通过 `connect_adb("3A231FDJG0008A")` 与 Network Door（`:7333`）验证真实光波导可读性、Neural Band 捏合/滑动延迟与 Wi-Fi Direct 1080p 流稳定性。
+- **验收标准：**
+  - 全仓 `pytest -v` 与 `ruff check apps tools` 全绿；FakeVisor 与 Mission Control 均通过浏览器交互与截图验收；真机至少跑通 1 次完整识物与 1 次 Mnesis Bee 确认归档。
+
+---
+
+## Phase 5 · 官方化移植与商业分发（DAT SDK 路线）
+
+- **目标：** 按 [ADR-0001](decisions/0001-egowear-dual-stack-architecture.md) 将已验证 PMF 的轻量化能力移植至 Meta 官方 **DAT SDK**（`mwdat-core` / `display` / `camera` / `inputs` / `speech`），面向消费者与企业客户合规上架。
+- **候选首批移植应用：**
+  1. 极简无手触多步计时器 / 舞台静态提词（#07 / #01 精简版）
+  2. 电子元器件 / 铭牌第一视角参数识物（#10，`mwdat-camera` + `mwdat-display`）
+  3. 工业产线 SOP 盲操核验客户端（#05，衔接 **Mnesis Iris** 企业内测）
+- **验收标准：**
+  - Meta Wearables Developer Center 项目建档，MockDeviceKit 自动化交互全通，完成 TestFlight / Google Play 封闭测试通道上架。

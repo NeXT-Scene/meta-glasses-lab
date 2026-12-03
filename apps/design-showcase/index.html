@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Phidias × Meta Ray-Ban Display — 600×600 Optical HUD Showcase</title>
+  <link rel="stylesheet" href="./phidias-hud.css" />
+</head>
+<body>
+  <div class="showcase-shell">
+    <!-- Top Phidias Header -->
+    <header class="app-header">
+      <div class="brand-lockup">
+        <span class="phi-seal" aria-hidden="true">Φ</span>
+        <span class="brand-divider" aria-hidden="true"></span>
+        <div class="brand-titles">
+          <span class="brand-name">Mnesis Labs · Phidias HUD</span>
+          <span class="brand-sub">Meta Ray-Ban Display · 600×600 Additive Waveguide</span>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="btn-glasses-mode" class="mode-pill" type="button" title="Toggle pure black 600×600 glasses output (Esc to exit)">
+          <span>600×600 Glasses Output</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Two-Column Showcase Workspace -->
+    <main class="workspace-grid">
+      <!-- Left / Center: 600x600 Right-Eye Optical Simulation Canvas -->
+      <section class="optical-stage-card" aria-label="Optical Waveguide Simulator">
+        <div class="stage-toolbar">
+          <span class="toolbar-label">Real-World Background · mix-blend-mode: screen</span>
+          <div class="bg-switcher" id="bg-switcher">
+            <button class="bg-btn is-active" data-bg="lab" type="button">实验室机械臂台</button>
+            <button class="bg-btn" data-bg="cafe" type="button">咖啡馆桌面</button>
+            <button class="bg-btn" data-bg="stage" type="button">舞台现场</button>
+            <button class="bg-btn" data-bg="pure" type="button">纯黑眼镜模式</button>
+          </div>
+        </div>
+
+        <div class="lens-bezel">
+          <div class="lens-bezel-meta">
+            <span>Right Eye · 20° FoV · #000000 = Transparent</span>
+            <span class="lens-led">
+              <span id="camera-led" class="lens-led-dot"></span>
+              <span>Privacy LED</span>
+            </span>
+          </div>
+
+          <div id="lens-viewport" class="lens-viewport">
+            <div id="optical-bg" class="optical-bg-layer"></div>
+
+            <!-- Additive HUD Layer -->
+            <div id="hud-canvas" class="hud-canvas with-halation">
+              <div id="hud-safe-area" class="hud-safe-area"></div>
+            </div>
+
+            <!-- 8% Safe Margin Inspector Overlay -->
+            <div id="safe-margin-overlay" class="inspector-overlay">
+              <div class="safe-margin-frame">
+                <span class="safe-margin-tag">8% SAFE MARGIN (48px) · 504×504 ACTIVE</span>
+              </div>
+            </div>
+
+            <!-- Golden Ratio φ=1.618 Grid Overlay -->
+            <div id="phi-grid-overlay" class="phi-grid-overlay">
+              <div class="phi-line-v"></div>
+              <div class="phi-line-h"></div>
+              <div class="phi-line-top"></div>
+              <span class="phi-tag">φ = 1.618 (312px : 192px)</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Control Rail -->
+      <aside class="control-panel" aria-label="Neural Band Controls and Inspectors">
+        <!-- 1. Five Core Scenes -->
+        <section class="panel-card">
+          <div class="panel-card-header">
+            <h2 class="panel-title">五大核心交互场景</h2>
+            <span class="panel-tag">← / → Switch</span>
+          </div>
+          <div id="scene-list" class="scene-grid">
+            <button class="scene-btn is-active" data-scene-idx="0" type="button">
+              <div>
+                <div class="scene-btn-title">1. Robotics Teleop HUD</div>
+                <div class="scene-btn-sub">AIRBOT / LeRobot 盲操扭矩与急停告警</div>
+              </div>
+              <span class="scene-btn-badge">TELEOP</span>
+            </button>
+            <button class="scene-btn" data-scene-idx="1" type="button">
+              <div>
+                <div class="scene-btn-title">2. 4DGS Scanner Compass</div>
+                <div class="scene-btn-sub">12 扇区视角罗盘与空间打卡</div>
+              </div>
+              <span class="scene-btn-badge">4DGS</span>
+            </button>
+            <button class="scene-btn" data-scene-idx="2" type="button">
+              <div>
+                <div class="scene-btn-title">3. AI Vision Snap</div>
+                <div class="scene-btn-sub">1080p 识物三行结果与 FTS5 记忆</div>
+              </div>
+              <span class="scene-btn-badge">VISION</span>
+            </button>
+            <button class="scene-btn" data-scene-idx="3" type="button">
+              <div>
+                <div class="scene-btn-title">4. Mnesis Bee Proactive Card</div>
+                <div class="scene-btn-sub">零音频留存 · 待办/日程/好物雷达</div>
+              </div>
+              <span class="scene-btn-badge">BEE</span>
+            </button>
+            <button class="scene-btn" data-scene-idx="4" type="button">
+              <div>
+                <div class="scene-btn-title">5. Stage MIDI Prompter</div>
+                <div class="scene-btn-sub">CoreMIDI / FLOW 8 和弦与免翻谱提词</div>
+              </div>
+              <span class="scene-btn-badge">MIDI</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- 2. Neural Band Input Grammar -->
+        <section class="panel-card">
+          <div class="panel-card-header">
+            <h2 class="panel-title">Neural Band 交互语法</h2>
+            <span class="panel-tag">Keyboard + Click</span>
+          </div>
+          <div class="band-control-layout">
+            <div class="dpad-grid" role="group" aria-label="Virtual Neural Band D-Pad">
+              <div class="dpad-empty"></div>
+              <button class="dpad-btn" data-action="up" type="button" title="Swipe Up (ArrowUp)">↑</button>
+              <div class="dpad-empty"></div>
+              <button class="dpad-btn" data-action="left" type="button" title="Swipe Left (ArrowLeft)">←</button>
+              <button class="dpad-btn is-enter" data-action="enter" type="button" title="Pinch (Enter)">Pinch</button>
+              <button class="dpad-btn" data-action="right" type="button" title="Swipe Right (ArrowRight)">→</button>
+              <div class="dpad-empty"></div>
+              <button class="dpad-btn" data-action="down" type="button" title="Swipe Down (ArrowDown)">↓</button>
+              <button class="dpad-btn" data-action="back" type="button" title="Back / Reset (Esc)" style="font-size:11px;">Esc</button>
+            </div>
+            <div class="key-legend">
+              <div class="key-row"><span>拇指食指捏合（确认）</span><span class="kbd">Enter / Space</span></div>
+              <div class="key-row"><span>上下滑动（移动焦点）</span><span class="kbd">↑ / ↓</span></div>
+              <div class="key-row"><span>左右滑动（切换场景）</span><span class="kbd">← / →</span></div>
+              <div class="key-row"><span>双指捏合（复位/返回）</span><span class="kbd">Esc</span></div>
+            </div>
+          </div>
+          <div id="haptic-bar" class="haptic-bar">band.buzz · Ready (NAV_DETENT / CONFIRM_TICK)</div>
+        </section>
+
+        <!-- 3. Design Redline Inspectors -->
+        <section class="panel-card">
+          <div class="panel-card-header">
+            <h2 class="panel-title">光学红线检测器</h2>
+            <span class="panel-tag">Guardrails</span>
+          </div>
+
+          <div class="toggle-row">
+            <div class="toggle-info">
+              <span class="toggle-name">8% 安全边距标尺 (48px)</span>
+              <span class="toggle-desc">检测 504×504 有效内容安全区，防止镜片边缘裁切</span>
+            </div>
+            <button id="btn-toggle-margin" class="switch-btn" type="button">OFF</button>
+          </div>
+
+          <div class="toggle-row">
+            <div class="toggle-info">
+              <span class="toggle-name">φ = 1.618 黄金比例栅格</span>
+              <span class="toggle-desc">显示 312px : 192px 黄金分割线与 72px 顶栏基准</span>
+            </div>
+            <button id="btn-toggle-phi" class="switch-btn" type="button">OFF</button>
+          </div>
+
+          <div class="toggle-row">
+            <div class="toggle-info">
+              <span class="toggle-name">单屏 ≤ 40 字与字号红线审计</span>
+              <span class="toggle-desc">实时校验当前屏幕 Token 数与最小正文字号 ≥ 24px</span>
+            </div>
+            <button id="btn-toggle-redline" class="switch-btn is-on" type="button">ON</button>
+          </div>
+
+          <div id="redline-meter" class="redline-meter">
+            <div class="metric-box">
+              <span id="word-count-val" class="metric-val is-pass">0 / 40</span>
+              <span class="metric-lbl">Words / Tokens</span>
+            </div>
+            <div class="metric-box">
+              <span id="min-font-val" class="metric-val is-pass">24px</span>
+              <span class="metric-lbl">Min Body Size</span>
+            </div>
+            <div class="metric-box">
+              <span id="margin-audit-val" class="metric-val is-pass">48px OK</span>
+              <span class="metric-lbl">Zero Scroll</span>
+            </div>
+          </div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <script src="./hud-kit.js"></script>
+</body>
+</html>

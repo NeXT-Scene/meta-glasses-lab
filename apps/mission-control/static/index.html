@@ -1,0 +1,1121 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Φ | Mnesis Labs · 演武场中控台</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Schibsted+Grotesk:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --cream: #F4F0E7;
+      --paper: #FBF9F3;
+      --paper-pure: #FFFFFF;
+      --ink: #211D17;
+      --soft-ink: #3A352C;
+      --terra: #B85C3C;
+      --terra-deep: #9A4A2E;
+      --terra-bright: #D8794F;
+      --aegean: #36545C;
+      --stone: #6E675B;
+      --stone-light: #857C6E;
+      --muted: #A39B8B;
+      --sand: #EBE6DB;
+      --mist: #D9D3C6;
+      --border-card: #E7E2D6;
+      --ok: #2D6A4F;
+      --warn: #B85C3C;
+      --danger: #B4322B;
+
+      --font-serif: "Newsreader", "Songti SC", "Noto Serif CJK SC", Georgia, serif;
+      --font-sans: "Schibsted Grotesk", "PingFang SC", "Hiragino Sans GB", system-ui, -apple-system, sans-serif;
+      --radius: 4px;
+      --shadow-card: 0 1px 2px rgba(33, 29, 23, 0.04), 0 4px 16px rgba(33, 29, 23, 0.04);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--cream);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 15px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Top Bar */
+    .topbar {
+      background: var(--ink);
+      color: var(--cream);
+      border-bottom: 1px solid #332E25;
+      padding: 16px 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      flex-wrap: wrap;
+    }
+
+    .lockup {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .phi-seal {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 1px solid var(--terra-bright);
+      color: var(--terra-bright);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-serif);
+      font-size: 20px;
+      font-weight: 500;
+    }
+
+    .lockup-divider {
+      width: 1px;
+      height: 22px;
+      background: #474034;
+    }
+
+    .brand-title {
+      font-family: var(--font-serif);
+      font-size: 20px;
+      font-weight: 500;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--stone-light);
+      display: block;
+    }
+
+    .topbar-controls {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border: 1px solid #3D362B;
+      border-radius: var(--radius);
+      font-size: 12px;
+      letter-spacing: 0.04em;
+      background: #29241D;
+      color: var(--cream);
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--stone-light);
+    }
+    .dot.ok { background: #52B788; }
+    .dot.err { background: var(--terra-bright); }
+
+    select, input, textarea {
+      font-family: var(--font-sans);
+      font-size: 14px;
+      color: var(--ink);
+      background: var(--paper-pure);
+      border: 1px solid var(--mist);
+      border-radius: var(--radius);
+      padding: 8px 10px;
+    }
+
+    .topbar select, .topbar input {
+      background: #29241D;
+      color: var(--cream);
+      border-color: #4A4236;
+      padding: 6px 10px;
+      font-size: 13px;
+    }
+
+    /* Readiness & Role Distinction Strip */
+    .context-strip {
+      max-width: 1440px;
+      margin: 18px auto 0;
+      padding: 0 32px;
+      display: grid;
+      grid-template-columns: 1.618fr 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 1120px) {
+      .context-strip { grid-template-columns: 1fr; }
+    }
+    .strip-box {
+      background: var(--paper);
+      border: 1px solid var(--border-card);
+      border-radius: var(--radius);
+      padding: 12px 16px;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .strip-box.ready {
+      border-left: 4px solid var(--ok);
+    }
+    .strip-box.guide {
+      border-left: 4px solid var(--terra);
+    }
+    .badge-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: var(--radius);
+      background: var(--sand);
+      color: var(--ink);
+    }
+    .badge-inline.ok { background: #E3F1E9; color: var(--ok); }
+    .badge-inline.warn { background: #F9E9E2; color: var(--terra-deep); }
+    .char-counter {
+      font-size: 12px;
+      color: var(--stone);
+      font-weight: 500;
+    }
+    .char-counter.over {
+      color: var(--danger);
+      font-weight: 600;
+    }
+
+    button {
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 500;
+      border-radius: var(--radius);
+      padding: 8px 14px;
+      border: 1px solid var(--border-card);
+      background: var(--paper-pure);
+      color: var(--ink);
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    button:hover {
+      background: var(--sand);
+    }
+
+    button.primary {
+      background: var(--terra);
+      border-color: var(--terra);
+      color: var(--paper-pure);
+    }
+
+    button.primary:hover {
+      background: var(--terra-deep);
+      border-color: var(--terra-deep);
+    }
+
+    button.aegean {
+      background: var(--aegean);
+      border-color: var(--aegean);
+      color: var(--paper-pure);
+    }
+
+    button.aegean:hover {
+      opacity: 0.92;
+    }
+
+    button.danger {
+      background: var(--danger);
+      border-color: var(--danger);
+      color: var(--paper-pure);
+    }
+
+    button.ghost-dark {
+      background: transparent;
+      border-color: #4A4236;
+      color: var(--cream);
+    }
+    button.ghost-dark:hover {
+      background: #332E25;
+    }
+
+    /* Layout Container (golden ratio inspired main grid) */
+    .container {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 28px 32px 56px;
+      display: grid;
+      grid-template-columns: 1.618fr 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    @media (max-width: 1120px) {
+      .container {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .stack {
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .card {
+      background: var(--paper);
+      border: 1px solid var(--border-card);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-card);
+      padding: 22px 24px;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 12px;
+      margin-bottom: 16px;
+      border-bottom: 1px solid var(--mist);
+    }
+
+    .label-sans {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--stone);
+    }
+
+    .card-title {
+      font-family: var(--font-serif);
+      font-size: 24px;
+      font-weight: 500;
+      margin: 4px 0 0;
+      letter-spacing: -0.012em;
+    }
+
+    /* Hardware Diagnostics Grid */
+    .diag-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+    @media (max-width: 720px) {
+      .diag-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .diag-tile {
+      background: var(--paper-pure);
+      border: 1px solid var(--border-card);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+    }
+
+    .diag-tile .k {
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--stone);
+    }
+    .diag-tile .v {
+      font-family: var(--font-serif);
+      font-size: 19px;
+      margin-top: 4px;
+      color: var(--ink);
+    }
+    .diag-tile .m {
+      font-size: 12px;
+      color: var(--stone);
+      margin-top: 2px;
+      word-break: break-word;
+    }
+
+    /* Five Apps Grid */
+    .apps-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 14px;
+    }
+
+    .app-card {
+      background: var(--paper-pure);
+      border: 1px solid var(--border-card);
+      border-radius: var(--radius);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .app-card h3 {
+      font-family: var(--font-serif);
+      font-size: 19px;
+      font-weight: 500;
+      margin: 4px 0;
+    }
+
+    .app-card p {
+      font-size: 13px;
+      color: var(--stone);
+      margin: 0;
+    }
+
+    .app-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Bee Ingest */
+    textarea {
+      width: 100%;
+      min-height: 92px;
+      resize: vertical;
+      line-height: 1.5;
+    }
+
+    .preset-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin: 10px 0 12px;
+    }
+
+    .bee-results {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 14px;
+    }
+    @media (max-width: 720px) {
+      .bee-results { grid-template-columns: 1fr; }
+    }
+
+    .bee-box {
+      background: var(--paper-pure);
+      border: 1px solid var(--border-card);
+      border-radius: var(--radius);
+      padding: 12px;
+    }
+    .bee-box h4 {
+      margin: 0 0 6px;
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--stone);
+    }
+    .bee-box ul {
+      margin: 0;
+      padding-left: 16px;
+      font-size: 13px;
+    }
+
+    /* Interactive Triggers */
+    .lab-split {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 720px) {
+      .lab-split { grid-template-columns: 1fr; }
+    }
+
+    .subpanel {
+      background: var(--paper-pure);
+      border: 1px solid var(--border-card);
+      border-radius: var(--radius);
+      padding: 16px;
+    }
+
+    .subpanel h3 {
+      font-family: var(--font-serif);
+      font-size: 18px;
+      margin: 0 0 8px;
+    }
+
+    /* Right column: FakeVisor 600x600 live display & Showcase link */
+    .preview-tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .visor-frame-wrap {
+      position: relative;
+      background: #000000;
+      border: 1px solid var(--ink);
+      border-radius: var(--radius);
+      overflow: hidden;
+      aspect-ratio: 1 / 1;
+      width: 100%;
+    }
+
+    .visor-frame-wrap iframe {
+      border: 0;
+      display: block;
+      background: #000;
+    }
+
+    .visor-frame-wrap.mode-visor iframe {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 688px;
+      height: 688px;
+      transform-origin: top left;
+      transform: scale(var(--visor-scale, 1));
+    }
+
+    .visor-frame-wrap.mode-showcase iframe {
+      width: 100%;
+      height: 100%;
+      transform: none;
+    }
+
+    .log-box {
+      margin-top: 12px;
+      background: var(--ink);
+      color: var(--cream);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      max-height: 220px;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .nav-links {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    a.btn-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 500;
+      padding: 7px 12px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border-card);
+      color: var(--ink);
+      background: var(--paper-pure);
+    }
+    a.btn-link:hover {
+      background: var(--sand);
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="lockup">
+      <span class="phi-seal">Φ</span>
+      <span class="lockup-divider"></span>
+      <div>
+        <div class="brand-title">Mnesis Labs · 演武场中控台</div>
+        <span class="brand-sub">EgoWear OS Mission Control · 600×600 Optical HUD</span>
+      </div>
+    </div>
+
+    <div class="topbar-controls">
+      <span class="pill" id="pill-visor"><span class="dot" id="dot-visor"></span>FakeVisor :8099</span>
+      <span class="pill" id="pill-adb"><span class="dot" id="dot-adb"></span>ADB 设备</span>
+      <span class="pill" id="pill-ollama"><span class="dot" id="dot-ollama"></span>Ollama</span>
+      <span class="pill" id="pill-midi"><span class="dot" id="dot-midi"></span>MIDI/USB</span>
+
+      <select id="target-select" title="推送目标" onchange="onTargetChange()">
+        <option value="fake">FakeVisor 本地模拟器 (:8099)</option>
+        <option value="adb">真机 Pixel 8 Pro (ADB)</option>
+        <option value="network">真机局域网 (Visor :7333)</option>
+      </select>
+      <input id="adb-serial-input" value="3A231FDJG0008A" placeholder="ADB 序列号" style="width: 155px; display: none;" title="ADB 设备序列号" />
+      <input id="network-url-input" value="ws://192.168.1.100:7333/rpc" placeholder="ws://手机IP:7333/rpc" style="width: 190px; display: none;" title="Visor Network Door URL" />
+      <input id="network-token-input" value="" placeholder="Visor Token" style="width: 120px; display: none;" title="Visor Network Token" />
+      <button class="ghost-dark" onclick="refreshStatus()">刷新诊断</button>
+    </div>
+  </header>
+
+  <section class="context-strip">
+    <div class="strip-box guide" id="adb-readiness-box">
+      <div>
+        <span class="badge-inline warn" id="adb-ready-badge">检测真机状态中…</span>
+        <span id="adb-ready-guidance" style="margin-left: 8px; color: var(--soft-ink);">正在探测 Pixel 8 Pro (3A231FDJG0008A) 与 Visor Developer mode…</span>
+      </div>
+      <button id="switch-adb-btn" onclick="switchToAdbTarget()">一键切到真机 ADB</button>
+    </div>
+    <div class="strip-box">
+      <div>
+        <strong style="color: var(--ink);">画面分工：</strong>
+        <span><b>Mac 电脑浏览器</b> 打开中控台 <code>:8765</code>、模拟器 <code>:8099/display</code>、画廊 <code>/design-showcase/</code>；切到<b>真机 ADB / :7333</b> 后，推送内容 <b>1 秒直达 Meta Display 右眼镜片</b>。</span>
+      </div>
+    </div>
+  </section>
+
+  <main class="container">
+    <!-- Left Column: Controls & Experiments -->
+    <div class="stack">
+      <!-- Instant Push Hero Panel -->
+      <section class="card" style="border-top: 3px solid var(--terra);">
+        <div class="card-header">
+          <div>
+            <div class="label-sans">Instant Push · 本地输入 → 秒现镜片</div>
+            <h2 class="card-title">⚡ 即时直投 Meta Display</h2>
+          </div>
+          <span class="char-counter" id="push-char-counter">0 / 40 字（HUD 红线）</span>
+        </div>
+
+        <div style="display:grid; grid-template-columns: 1fr 180px; gap: 10px; margin-bottom: 10px;">
+          <input id="push-title" placeholder="可选标题（如：实验室提醒 / Meeting Cue）" oninput="updatePushCounter()" />
+          <select id="push-channel" onchange="updatePushCounter()">
+            <option value="hud">HUD 全屏布局 (≤40字)</option>
+            <option value="prompter">Prompter 提词器 (长文本)</option>
+            <option value="card">Briefing 常驻卡片</option>
+            <option value="notify">Notify 系统通知</option>
+          </select>
+        </div>
+
+        <textarea id="push-text" style="min-height: 76px;" placeholder="输入任意中英文内容，点击下方按钮立即投射到当前选定的眼镜或模拟器（例：注意左臂J3力矩接近上限，请减速确认！）" oninput="updatePushCounter()"></textarea>
+
+        <div style="display:flex; align-items:center; justify-content:space-between; gap: 12px; flex-wrap:wrap; margin-top: 12px;">
+          <div style="display:flex; gap: 14px; align-items:center; flex-wrap:wrap; font-size: 13px;">
+            <label style="display:inline-flex; align-items:center; gap: 6px; cursor:pointer;">
+              <input type="checkbox" id="push-speak" /> 眼镜语音播报 (voice.speak)
+            </label>
+            <label style="display:inline-flex; align-items:center; gap: 6px; cursor:pointer;">
+              <input type="checkbox" id="push-buzz" checked /> Neural Band 震动 (band.buzz)
+            </label>
+          </div>
+          <div style="display:flex; gap: 8px; align-items:center;">
+            <button onclick="fillInstantSample()">填入示例</button>
+            <button class="primary" onclick="pushInstantDisplay()">⚡ 立即推送到眼镜</button>
+          </div>
+        </div>
+        <div id="push-feedback" style="margin-top: 10px; font-size: 12px; color: var(--stone);">提示：在顶部切换到「真机 Pixel 8 Pro (ADB)」后，点击推送即可直接在右眼镜片看到文字。</div>
+      </section>
+      <!-- Hardware Diagnostics -->
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <div class="label-sans">Hardware &amp; Protocol Diagnostics</div>
+            <h2 class="card-title">双模硬件与环境状态</h2>
+          </div>
+          <div class="nav-links">
+            <a class="btn-link" href="/design-showcase/" target="_blank">打开 600×600 光学画廊 ↗</a>
+            <a class="btn-link" href="http://127.0.0.1:8099/display" target="_blank">独立打开 FakeVisor ↗</a>
+          </div>
+        </div>
+        <div class="diag-grid">
+          <div class="diag-tile">
+            <div class="k">Visor Display</div>
+            <div class="v" id="stat-visor">检测中…</div>
+            <div class="m" id="stat-visor-sub">ws://127.0.0.1:8099/rpc</div>
+          </div>
+          <div class="diag-tile">
+            <div class="k">Glasses Status</div>
+            <div class="v" id="stat-glasses">—</div>
+            <div class="m" id="stat-glasses-sub">电量 / 佩戴 / 链路</div>
+          </div>
+          <div class="diag-tile">
+            <div class="k">ADB / 真机通道</div>
+            <div class="v" id="stat-adb">—</div>
+            <div class="m" id="stat-adb-sub">Pixel 8 Pro 桥梁</div>
+          </div>
+          <div class="diag-tile">
+            <div class="k">Local AI &amp; MIDI</div>
+            <div class="v" id="stat-ai">—</div>
+            <div class="m" id="stat-ai-sub">Ollama · CoreMIDI</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Five Showcase Apps -->
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <div class="label-sans">EgoWear Five Pillars · One-Click Push</div>
+            <h2 class="card-title">五大应用场景一键推流</h2>
+          </div>
+          <span class="label-sans" id="last-app-badge">等待触发</span>
+        </div>
+        <div class="apps-grid">
+          <div class="app-card">
+            <div>
+              <div class="label-sans">Embodied AI</div>
+              <h3>AIRBOT 遥操驾驶舱</h3>
+              <p>双臂 12-DOF 关节负载、LeRobot Episode 盲操录制与 sEMG 震动反馈。</p>
+            </div>
+            <div class="app-actions">
+              <button class="primary" onclick="runAppDemo('robotics-cockpit')">推送遥操 HUD</button>
+            </div>
+          </div>
+
+          <div class="app-card">
+            <div>
+              <div class="label-sans">Spatial 4DGS</div>
+              <h3>高斯扫描引导仪</h3>
+              <p>36 扇区球面覆盖罗盘、清晰度门控与 Next-Best-View 视角打卡。</p>
+            </div>
+            <div class="app-actions">
+              <button class="primary" onclick="runAppDemo('gsplat-scanner')">推送扫描罗盘</button>
+            </div>
+          </div>
+
+          <div class="app-card">
+            <div>
+              <div class="label-sans">Spatial Memory</div>
+              <h3>第一视角识物记忆</h3>
+              <p>SQLite FTS5 空间物品记忆回溯，三行高对比极简识物卡片。</p>
+            </div>
+            <div class="app-actions">
+              <button class="primary" onclick="runAppDemo('vision-copilot')">推送识物卡片</button>
+            </div>
+          </div>
+
+          <div class="app-card">
+            <div>
+              <div class="label-sans">Ephemeral Audio</div>
+              <h3>Mnesis Bee 主动记忆</h3>
+              <p>零原始音频落盘，实时提炼待办、日程 (.ics) 与人物偏好确认卡。</p>
+            </div>
+            <div class="app-actions">
+              <button class="primary" onclick="runAppDemo('mnesis-bee')">推送 Bee 卡片</button>
+            </div>
+          </div>
+
+          <div class="app-card">
+            <div>
+              <div class="label-sans">Fun Lab · Creative</div>
+              <h3>舞台 MIDI / 路演 / 专注</h3>
+              <p>CoreMIDI 舞台提词、路演 WPM 语速教练与 sEMG 呼吸番茄钟。</p>
+            </div>
+            <div class="app-actions">
+              <select id="fun-mode">
+                <option value="stage">Stage MIDI</option>
+                <option value="pitch">Pitch Coach</option>
+                <option value="focus">sEMG Focus</option>
+              </select>
+              <button class="aegean" onclick="runAppDemo('fun-lab')">推送 HUD</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Mnesis Bee Live Ingest -->
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <div class="label-sans">Mnesis Bee · Live Bilingual Extractor</div>
+            <h2 class="card-title">对话记忆实时抽取与眼镜提醒</h2>
+          </div>
+          <label style="font-size: 13px; display: inline-flex; align-items: center; gap: 6px; cursor: pointer;">
+            <input type="checkbox" id="bee-mute" /> Mute Zone（隐私静音）
+          </label>
+        </div>
+
+        <textarea id="bee-input" placeholder="输入任意中英文对话，例如：周四下午3点记得和林工开AIRBOT评审会，别忘了带上10x示波器探头；对了，他不喝冰美式只喝乌龙茶，推荐看看《Spatial Memory》这篇论文。"></textarea>
+
+        <div class="preset-row">
+          <button onclick="fillBeeSample(0)">示例：具身评审 + 人物偏好</button>
+          <button onclick="fillBeeSample(1)">示例：English Standup + Paper</button>
+          <button class="primary" onclick="ingestBee()">抽取记忆并推送眼镜卡片</button>
+          <button id="download-ics-btn" style="display:none;" onclick="downloadIcs()">下载 .ics 日程</button>
+        </div>
+
+        <div class="bee-results" id="bee-results">
+          <div class="bee-box">
+            <h4>To-Do 待办</h4>
+            <ul id="bee-todos"><li>暂无数据</li></ul>
+          </div>
+          <div class="bee-box">
+            <h4>日程邀约 (.ics)</h4>
+            <ul id="bee-events"><li>暂无数据</li></ul>
+          </div>
+          <div class="bee-box">
+            <h4>好物 / 文献雷达</h4>
+            <ul id="bee-recs"><li>暂无数据</li></ul>
+          </div>
+          <div class="bee-box">
+            <h4>人物偏好记忆 (CRM)</h4>
+            <ul id="bee-people"><li>暂无数据</li></ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- Interactive Robotics Overload & 4DGS Step -->
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <div class="label-sans">Interactive Stress &amp; Spatial Lab</div>
+            <h2 class="card-title">机械臂过载演练 &amp; 4DGS 视角打卡</h2>
+          </div>
+        </div>
+        <div class="lab-split">
+          <div class="subpanel">
+            <h3>机械臂过载告警演练</h3>
+            <p style="font-size:13px;color:var(--stone);margin:0 0 12px;">向眼镜端推送红色高对比 HUD、系统通知、语音播报与 Neural Band 长震动。</p>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px;">
+              <input id="overload-joint" value="J3" style="width:76px;" title="关节" />
+              <input id="overload-torque" type="number" step="0.5" value="18.6" style="width:90px;" title="力矩 Nm" />
+              <button class="danger" onclick="triggerOverload()">触发过载告警</button>
+            </div>
+            <div id="overload-status" style="font-size:12px;color:var(--stone);">尚未触发告警</div>
+          </div>
+
+          <div class="subpanel">
+            <h3>高斯扫描视角打卡 (36 扇区)</h3>
+            <p style="font-size:13px;color:var(--stone);margin:0 0 12px;">逐步推进球面扇区覆盖率，验证 Next-Best-View 与角速度超速震动。</p>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px;">
+              <input id="gsplat-vel" type="number" step="5" value="18.5" style="width:90px;" title="角速度 deg/s" />
+              <button class="aegean" onclick="triggerGsplatStep(false)">视角打卡 +1</button>
+              <button onclick="triggerGsplatStep(true)">重置扇区</button>
+            </div>
+            <div id="gsplat-status" style="font-size:12px;color:var(--stone);">当前覆盖：0 / 36 扇区</div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Right Column: Live 600x600 Optical Preview & RPC Log -->
+    <div class="stack">
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <div class="label-sans">Live Optical Viewport · 600×600</div>
+            <h2 class="card-title">眼镜端实时显示预览</h2>
+          </div>
+          <button onclick="reloadPreview()">刷新画面</button>
+        </div>
+
+        <div class="preview-tabs">
+          <button class="primary" id="tab-visor" onclick="switchPreview('visor')">FakeVisor (:8099/display)</button>
+          <button id="tab-showcase" onclick="switchPreview('showcase')">Phidias 光学画廊</button>
+        </div>
+
+        <div class="visor-frame-wrap mode-visor" id="preview-wrap">
+          <iframe id="preview-frame" src="http://127.0.0.1:8099/display" scrolling="no" title="Meta Ray-Ban Display 600x600 Preview"></iframe>
+        </div>
+
+        <div class="log-box" id="rpc-log">等待指令… 可点击左侧任意功能卡片推送到眼镜端。</div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    let latestIcs = "";
+
+    function onTargetChange() {
+      const target = document.getElementById("target-select").value;
+      document.getElementById("adb-serial-input").style.display = target === "adb" ? "inline-block" : "none";
+      document.getElementById("network-url-input").style.display = target === "network" ? "inline-block" : "none";
+      document.getElementById("network-token-input").style.display = target === "network" ? "inline-block" : "none";
+    }
+
+    function switchToAdbTarget() {
+      const sel = document.getElementById("target-select");
+      sel.value = "adb";
+      onTargetChange();
+    }
+
+    function getTargetBody(extra = {}) {
+      const target = document.getElementById("target-select").value;
+      const base = { target, port: 8099 };
+      if (target === "adb") {
+        const serial = document.getElementById("adb-serial-input").value.trim();
+        if (serial) base.serial = serial;
+      } else if (target === "network") {
+        const url = document.getElementById("network-url-input").value.trim();
+        const token = document.getElementById("network-token-input").value.trim();
+        if (url) base.url = url;
+        if (token) base.token = token;
+      }
+      return Object.assign(base, extra);
+    }
+
+    function updatePushCounter() {
+      const txt = (document.getElementById("push-text").value || "").trim();
+      const title = (document.getElementById("push-title").value || "").trim();
+      const ch = document.getElementById("push-channel").value;
+      const total = txt.length + title.length;
+      const counter = document.getElementById("push-char-counter");
+      if (ch === "hud" && total > 40) {
+        counter.textContent = `${total} / 40 字（超出红线：将自动裁剪，建议改选提词器）`;
+        counter.className = "char-counter over";
+      } else if (ch === "hud") {
+        counter.textContent = `${total} / 40 字（HUD 红线）`;
+        counter.className = "char-counter";
+      } else {
+        counter.textContent = `${total} 字（${ch} 通道不受 40 字裁剪限制）`;
+        counter.className = "char-counter";
+      }
+    }
+
+    function fillInstantSample() {
+      document.getElementById("push-title").value = "MNESIS · 直投";
+      document.getElementById("push-text").value = "你好 Display！来自 Mac 中控台";
+      updatePushCounter();
+    }
+
+    async function pushInstantDisplay() {
+      const text = document.getElementById("push-text").value.trim();
+      if (!text) {
+        alert("请输入要推送到眼镜的文本内容");
+        return;
+      }
+      const title = document.getElementById("push-title").value.trim() || null;
+      const channel = document.getElementById("push-channel").value;
+      const speak = document.getElementById("push-speak").checked;
+      const buzz = document.getElementById("push-buzz").checked;
+
+      const fb = document.getElementById("push-feedback");
+      fb.textContent = "正在推送到目标眼镜…";
+      const resp = await fetch("/api/display/push", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(getTargetBody({ text, title, channel, speak, buzz })),
+      });
+      const data = await resp.json();
+      logJson("POST /api/display/push", data);
+      if (!resp.ok) {
+        fb.textContent = `推送失败：${data.detail || resp.status}`;
+        fb.style.color = "var(--danger)";
+        return;
+      }
+      fb.style.color = data.warning ? "var(--terra-deep)" : "var(--ok)";
+      fb.textContent = data.warning
+        ? `已推送（${data.target} / ${data.channel}）— ${data.warning}`
+        : `已成功推送到 ${data.target}（${data.channel}，共 ${data.char_count} 字）`;
+    }
+
+    function logJson(title, obj) {
+      const box = document.getElementById("rpc-log");
+      const ts = new Date().toLocaleTimeString();
+      box.textContent = `[${ts}] ${title}\n` + JSON.stringify(obj, null, 2);
+    }
+
+    async function refreshStatus() {
+      try {
+        const resp = await fetch("/api/status");
+        const data = await resp.json();
+        const fv = data.fake_visor || {};
+        const gs = data.glasses_status || {};
+        const adb = data.adb || {};
+        const ollama = data.ollama || {};
+        const midi = data.midi_usb || {};
+
+        document.getElementById("dot-visor").className = "dot " + (fv.http_online ? "ok" : "err");
+        document.getElementById("stat-visor").textContent = fv.rpc_online ? "在线 (:8099)" : (fv.http_online ? "HTTP 在线" : "离线");
+        document.getElementById("stat-visor-sub").textContent = fv.display_url || "http://127.0.0.1:8099/display";
+
+        if (gs && gs.model) {
+          document.getElementById("stat-glasses").textContent = gs.model;
+          document.getElementById("stat-glasses-sub").textContent =
+            `电量 ${gs.battery ?? "?"}% · 佩戴 ${gs.worn ? "是" : "否"} · ${gs.link ?? ""}`;
+        } else {
+          document.getElementById("stat-glasses").textContent = "待连接";
+          document.getElementById("stat-glasses-sub").textContent = fv.error || "请确认 FakeVisor 已启动";
+        }
+
+        const devs = adb.devices || [];
+        const adbReady = data.visor_adb_ready || {};
+        if (adbReady.serial && !document.getElementById("adb-serial-input").dataset.edited) {
+          document.getElementById("adb-serial-input").value = adbReady.serial;
+        }
+        const readyBox = document.getElementById("adb-readiness-box");
+        const readyBadge = document.getElementById("adb-ready-badge");
+        const readyGuide = document.getElementById("adb-ready-guidance");
+        if (adbReady.ready) {
+          readyBox.className = "strip-box ready";
+          readyBadge.className = "badge-inline ok";
+          readyBadge.textContent = adbReady.status_label || "真机就绪：发送即现眼镜镜片";
+          readyGuide.textContent = adbReady.guidance || "";
+        } else {
+          readyBox.className = "strip-box guide";
+          readyBadge.className = "badge-inline warn";
+          readyBadge.textContent = adbReady.status_label || "真机待激活";
+          readyGuide.textContent = adbReady.guidance || "请在 Pixel 8 Pro 打开 Visor → 登录配对 → 设置 → 高级 → 开启 Developer mode";
+        }
+
+        document.getElementById("dot-adb").className = "dot " + (adbReady.ready ? "ok" : (devs.length > 0 ? "err" : ""));
+        document.getElementById("stat-adb").textContent = adbReady.ready
+          ? `真机就绪 (${adbReady.serial})`
+          : (devs.length > 0 ? `${devs.length} 台待开 Visor` : "无真机连接");
+        document.getElementById("stat-adb-sub").textContent = adbReady.ready
+          ? "localabstract:visor-kit 已监听"
+          : (devs.length > 0 ? devs.map(d => `${d.serial} (${d.state})`).join(", ") : "Type-C 直连仅充电；请走 Pixel 8 Pro");
+
+        document.getElementById("dot-ollama").className = "dot " + (ollama.online ? "ok" : "");
+        const usbList = midi.relevant_usb || [];
+        const audioHits = (midi.audio_devices || []).filter(n => /flow|brio|midi|keystation|mpk/i.test(n));
+        const mergedPeripherals = Array.from(new Set([...usbList, ...audioHits]));
+        document.getElementById("dot-midi").className = "dot " + (mergedPeripherals.length > 0 ? "ok" : "");
+        document.getElementById("stat-ai").textContent = ollama.online ? `Ollama (${(ollama.models || []).length})` : "离线回退模式";
+        document.getElementById("stat-ai-sub").textContent = mergedPeripherals.length > 0 ? `USB/MIDI: ${mergedPeripherals.join(", ")}` : "未检出外接 MIDI/USB 设备";
+      } catch (e) {
+        logJson("状态拉取失败", { error: String(e) });
+      }
+    }
+
+    async function runAppDemo(appName) {
+      const mode = appName === "fun-lab" ? document.getElementById("fun-mode").value : undefined;
+      document.getElementById("last-app-badge").textContent = `正在推送 ${appName}…`;
+      const resp = await fetch(`/api/apps/${appName}/demo`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(getTargetBody(mode ? { mode } : {})),
+      });
+      const data = await resp.json();
+      document.getElementById("last-app-badge").textContent = resp.ok ? `已推送 ${appName}` : `推送异常`;
+      logJson(`POST /api/apps/${appName}/demo`, data);
+    }
+
+    function fillBeeSample(idx) {
+      const samples = [
+        "周四下午3点记得和林工开AIRBOT双臂评审会，别忘了把最新的10x示波器探头带去实验室。对了，林工不喝冰美式只喝乌龙茶，他昨天推荐我看《Spatial Memory for Embodied AI》这篇论文。",
+        "Tomorrow at 10am let's review the 4DGS scanner pipeline with Alex. Remind me to send the transforms.json PR tonight. Alex prefers pour-over coffee and recommended the book 'The Design of Everyday Things'."
+      ];
+      document.getElementById("bee-input").value = samples[idx];
+    }
+
+    async function ingestBee() {
+      const text = document.getElementById("bee-input").value.trim();
+      if (!text) {
+        alert("请输入一段对话文本");
+        return;
+      }
+      const mute = document.getElementById("bee-mute").checked;
+      const resp = await fetch("/api/bee/ingest", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(getTargetBody({ text, mute, push_to_glasses: true })),
+      });
+      const data = await resp.json();
+      logJson("POST /api/bee/ingest", data);
+
+      const ex = data.extracted || {};
+      const renderList = (elId, items, formatter) => {
+        const ul = document.getElementById(elId);
+        if (!items || items.length === 0) {
+          ul.innerHTML = "<li>无</li>";
+          return;
+        }
+        ul.innerHTML = items.map(item => `<li>${formatter(item)}</li>`).join("");
+      };
+      renderList("bee-todos", ex.todos, t => (typeof t === "string" ? t : (t.title || t.task || JSON.stringify(t))));
+      renderList("bee-events", ex.events, e => (typeof e === "string" ? e : `${e.title || ""} ${e.start || e.when || ""}`));
+      renderList("bee-recs", ex.recommendations, r => (typeof r === "string" ? r : `${r.kind ? `[${r.kind}] ` : ""}${r.name || r.item || r.title || JSON.stringify(r)}`));
+      renderList("bee-people", ex.people, p => (typeof p === "string" ? p : (p.person ? `${p.person}：${p.preference}` : (p.note || p.name || JSON.stringify(p)))));
+
+      latestIcs = ex.ics || "";
+      document.getElementById("download-ics-btn").style.display = latestIcs ? "inline-block" : "none";
+    }
+
+    function downloadIcs() {
+      if (!latestIcs) return;
+      const blob = new Blob([latestIcs], { type: "text/calendar;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "mnesis-bee-event.ics";
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    async function triggerOverload() {
+      const joint = document.getElementById("overload-joint").value || "J3";
+      const torque_nm = parseFloat(document.getElementById("overload-torque").value || "18.6");
+      const resp = await fetch("/api/robotics/overload", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(getTargetBody({ arm: "right", joint, torque_nm, temp_c: 74.2 })),
+      });
+      const data = await resp.json();
+      document.getElementById("overload-status").textContent =
+        resp.ok ? `已触发第 ${data.overload_count} 次过载告警 (${joint} @ ${torque_nm} Nm)` : "触发失败";
+      logJson("POST /api/robotics/overload", data);
+    }
+
+    async function triggerGsplatStep(reset) {
+      const vel = parseFloat(document.getElementById("gsplat-vel").value || "18.5");
+      const resp = await fetch("/api/gsplat/step", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(getTargetBody({ sharpness: 142.0, angular_velocity_dps: vel, reset })),
+      });
+      const data = await resp.json();
+      document.getElementById("gsplat-status").textContent =
+        resp.ok ? `覆盖：${data.visited_count}/${data.total_sectors} (${data.coverage_pct}%) · 下一视角：${data.next_best_view}` : "打卡失败";
+      logJson("POST /api/gsplat/step", data);
+    }
+
+    function updateVisorScale() {
+      const wrap = document.getElementById("preview-wrap");
+      if (!wrap || !wrap.classList.contains("mode-visor")) return;
+      const scale = wrap.clientWidth / 688;
+      wrap.style.setProperty("--visor-scale", scale.toFixed(4));
+    }
+
+    function switchPreview(mode) {
+      const wrap = document.getElementById("preview-wrap");
+      const frame = document.getElementById("preview-frame");
+      const tabV = document.getElementById("tab-visor");
+      const tabS = document.getElementById("tab-showcase");
+      if (mode === "showcase") {
+        wrap.className = "visor-frame-wrap mode-showcase";
+        frame.removeAttribute("scrolling");
+        frame.src = "/design-showcase/";
+        tabS.className = "primary";
+        tabV.className = "";
+      } else {
+        wrap.className = "visor-frame-wrap mode-visor";
+        frame.setAttribute("scrolling", "no");
+        frame.src = "http://127.0.0.1:8099/display";
+        tabV.className = "primary";
+        tabS.className = "";
+        updateVisorScale();
+      }
+    }
+
+    function reloadPreview() {
+      const frame = document.getElementById("preview-frame");
+      frame.src = frame.src;
+    }
+
+    if (window.ResizeObserver) {
+      const ro = new ResizeObserver(updateVisorScale);
+      ro.observe(document.getElementById("preview-wrap"));
+    }
+    window.addEventListener("resize", updateVisorScale);
+    updateVisorScale();
+
+    document.getElementById("adb-serial-input").addEventListener("input", (e) => {
+      e.target.dataset.edited = "1";
+    });
+    onTargetChange();
+    fillInstantSample();
+    fillBeeSample(0);
+    refreshStatus();
+  </script>
+</body>
+</html>
