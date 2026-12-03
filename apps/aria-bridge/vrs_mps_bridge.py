@@ -130,8 +130,59 @@ SEMIDENSE_POINTS_COLUMNS: tuple[str, ...] = (
     "dist_std",
 )
 
+HAND_TRACKING_RESULTS_COLUMNS: tuple[str, ...] = (
+    "tracking_timestamp_us",
+    "left_tracking_confidence",
+    *[f"{axis}_left_landmark_{i}_device" for i in range(21) for axis in ("tx", "ty", "tz")],
+    "right_tracking_confidence",
+    *[f"{axis}_right_landmark_{i}_device" for i in range(21) for axis in ("tx", "ty", "tz")],
+    "tx_left_device_wrist",
+    "ty_left_device_wrist",
+    "tz_left_device_wrist",
+    "qx_left_device_wrist",
+    "qy_left_device_wrist",
+    "qz_left_device_wrist",
+    "qw_left_device_wrist",
+    "tx_right_device_wrist",
+    "ty_right_device_wrist",
+    "tz_right_device_wrist",
+    "qx_right_device_wrist",
+    "qy_right_device_wrist",
+    "qz_right_device_wrist",
+    "qw_right_device_wrist",
+    "nx_left_palm_device",
+    "ny_left_palm_device",
+    "nz_left_palm_device",
+    "nx_left_wrist_device",
+    "ny_left_wrist_device",
+    "nz_left_wrist_device",
+    "nx_right_palm_device",
+    "ny_right_palm_device",
+    "nz_right_palm_device",
+    "nx_right_wrist_device",
+    "ny_right_wrist_device",
+    "nz_right_wrist_device",
+)
+
 ARIA_TOOLS_REFERENCE_VERSION = "2.4.1"
 GRAVITY_WORLD_Z_UP: tuple[float, float, float] = (0.0, 0.0, -9.80665)
+
+QUALITY_TIER_LOCAL_MPS = "tier2_display_local_mps"
+QUALITY_TIER_LEGACY_SFM_DEPTHCRAFTER = "tier2_display_sfm_depthcrafter"
+QUALITY_TIER_VDK_PRIOR = "tier3_display_vdk_prior"
+QUALITY_TIER_ALIASES: dict[str, str] = {
+    QUALITY_TIER_LEGACY_SFM_DEPTHCRAFTER: QUALITY_TIER_LOCAL_MPS,
+}
+
+
+def canonical_quality_tier(tier: str) -> str:
+    """Resolve legacy tier aliases (e.g. `tier2_display_sfm_depthcrafter`) to canonical names."""
+    return QUALITY_TIER_ALIASES.get(tier, tier)
+
+
+def is_tier2_quality(tier: str) -> bool:
+    """Return True if `tier` is Tier-2 (either `tier2_display_local_mps` or legacy alias)."""
+    return canonical_quality_tier(tier) == QUALITY_TIER_LOCAL_MPS
 
 
 # --- Data Models ---
@@ -217,13 +268,35 @@ class Point3DSample:
     dist_std: float = 0.04
 
 
+@dataclass(frozen=True)
+class HandSideSample:
+    """One-side 3D hand tracking observation in device frame (wrist, palm, normals, optional 21 landmarks)."""
+
+    confidence: float = -1.0
+    wrist_position_device: tuple[float, float, float] = (0.0, 0.0, 0.0)
+    palm_position_device: tuple[float, float, float] = (0.0, 0.0, 0.0)
+    palm_normal_device: tuple[float, float, float] = (0.0, 0.0, 0.0)
+    wrist_normal_device: tuple[float, float, float] = (0.0, 0.0, 0.0)
+    wrist_quaternion_xyzw: tuple[float, float, float, float] = (0.0, 0.0, 0.0, 1.0)
+    landmarks_21_device: tuple[tuple[float, float, float], ...] | None = None
+
+
+@dataclass(frozen=True)
+class HandPoseFrame:
+    """Bilateral hand tracking sample aligned on `tracking_timestamp_us`."""
+
+    tracking_timestamp_us: int
+    left: HandSideSample | None = None
+    right: HandSideSample | None = None
+
+
 @dataclass
 class DisplaySessionInput:
     """Normalized multi-modal Meta Ray-Ban Display capture session."""
 
     session_id: str
-    source_type: str  # "gsplat_scanner" | "visor_vdk" | "synthetic_demo"
-    quality_tier: str  # "tier2_display_sfm_depthcrafter" | "tier3_display_vdk_prior"
+    source_type: str  # "gsplat_scanner" | "visor_vdk" | "local_mps" | "synthetic_demo"
+    quality_tier: str  # "tier2_display_local_mps" | "tier2_display_sfm_depthcrafter" | "tier3_display_vdk_prior"
     pose_source: str
     device_model: str = "meta_rayban_display_greatwhite"
     neural_band_paired: bool = True
@@ -232,6 +305,7 @@ class DisplaySessionInput:
     frames: list[DisplayFrameSample] = field(default_factory=list)
     glasses_imu: list[ImuSample] = field(default_factory=list)
     band_samples: list[BandSample] = field(default_factory=list)
+    hand_poses: list[HandPoseFrame] = field(default_factory=list)
     points_3d: list[Point3DSample] = field(default_factory=list)
     source_path: str | None = None
 
@@ -765,6 +839,82 @@ def _nearest_imu(samples: list[ImuSample], target_us: int) -> ImuSample | None:
     return min(samples, key=lambda s: abs(s.tracking_timestamp_us - target_us))
 
 
+def build_local_mps_session(
+    *,
+    session_id: str,
+    timestamps_us: list[int],
+    poses_t_world_cam: np.ndarray,
+    frame_paths: list[str],
+    camera: CameraIntrinsics | None = None,
+    utc_timestamps_ns: list[int] | None = None,
+    quality_scores: list[float] | None = None,
+    sharpness_vars: list[float] | None = None,
+    mean_lumas: list[float] | None = None,
+    glasses_imu: list[ImuSample] | None = None,
+    band_samples: list[BandSample] | None = None,
+    hand_poses: list[HandPoseFrame] | None = None,
+    points_3d: list[Point3DSample] | None = None,
+    pose_source: str = "local_mps_geometry_backend",
+    quality_tier: str = QUALITY_TIER_LOCAL_MPS,
+    device_model: str = "meta_rayban_display_greatwhite",
+    source_path: str | None = None,
+) -> DisplaySessionInput:
+    """Construct a `DisplaySessionInput` directly from Mnesis Local MPS pipeline outputs."""
+    poses = np.asarray(poses_t_world_cam, dtype=np.float64)
+    n = len(timestamps_us)
+    if n == 0 or poses.shape != (n, 4, 4):
+        raise ValueError(f"Expected poses shape ({n}, 4, 4) with n>0, got {poses.shape}")
+    if len(frame_paths) != n:
+        raise ValueError(f"frame_paths length {len(frame_paths)} != timestamps_us length {n}")
+
+    base_utc_ns = int(time.time() * 1e9)
+    positions: list[tuple[float, float, float]] = []
+    quats: list[tuple[float, float, float, float]] = []
+    for i in range(n):
+        t = poses[i, :3, 3]
+        positions.append((float(t[0]), float(t[1]), float(t[2])))
+        quats.append(rotation_matrix_to_quaternion_xyzw(poses[i, :3, :3]))
+
+    lin_vels, ang_vels = _estimate_velocities(positions, quats, timestamps_us)
+    frames: list[DisplayFrameSample] = []
+    for i in range(n):
+        ts_us = int(timestamps_us[i])
+        utc_ns = int(utc_timestamps_ns[i]) if utc_timestamps_ns is not None else (base_utc_ns + ts_us * 1000)
+        q_score = float(quality_scores[i]) if quality_scores is not None else 0.9
+        sharp = float(sharpness_vars[i]) if sharpness_vars is not None else 200.0
+        luma = float(mean_lumas[i]) if mean_lumas is not None else 128.0
+        frames.append(
+            DisplayFrameSample(
+                tracking_timestamp_us=ts_us,
+                utc_timestamp_ns=utc_ns,
+                file_path=str(frame_paths[i]),
+                position_world=positions[i],
+                quaternion_xyzw=quats[i],
+                linear_velocity_device=lin_vels[i],
+                angular_velocity_device=ang_vels[i],
+                quality_score=round(min(1.0, max(0.0, q_score)), 4),
+                sharpness_var=round(sharp, 2),
+                mean_luma=round(luma, 2),
+            )
+        )
+
+    return DisplaySessionInput(
+        session_id=session_id,
+        source_type="local_mps",
+        quality_tier=quality_tier,
+        pose_source=pose_source,
+        device_model=device_model,
+        neural_band_paired=bool(band_samples),
+        camera=camera or CameraIntrinsics(calibration_source="local_mps_calib"),
+        frames=frames,
+        glasses_imu=list(glasses_imu or []),
+        band_samples=list(band_samples or []),
+        hand_poses=list(hand_poses or []),
+        points_3d=list(points_3d or []),
+        source_path=source_path,
+    )
+
+
 def build_demo_session(
     *,
     session_id: str = "greatwhite-demo-001",
@@ -1117,64 +1267,167 @@ def export_aria_mps_bundle(
     }
     slam_summary_path.write_text(json.dumps(slam_summary, indent=2, ensure_ascii=False), encoding="utf-8")
 
-    # 6. mps/hand_tracking/wrist_and_palm_poses.csv
+    # 6. mps/hand_tracking/wrist_and_palm_poses.csv (+ optional hand_tracking_results.csv)
     wrist_path = hand_dir / "wrist_and_palm_poses.csv"
+    hand_results_path = hand_dir / "hand_tracking_results.csv"
     band_sorted = sorted(session.band_samples, key=lambda b: b.tracking_timestamp_us)
+    hands_sorted = sorted(session.hand_poses, key=lambda h: h.tracking_timestamp_us)
+    has_21_landmarks = any(
+        (h.left is not None and h.left.landmarks_21_device is not None)
+        or (h.right is not None and h.right.landmarks_21_device is not None)
+        for h in hands_sorted
+    )
+
     with wrist_path.open("w", newline="", encoding="utf-8") as fh:
         writer = csv.writer(fh)
         writer.writerow(WRIST_AND_PALM_POSES_COLUMNS)
-        for b in band_sorted:
-            is_left = b.handedness.lower() == "left"
-            l_conf = b.confidence if is_left else -1.0
-            r_conf = b.confidence if not is_left else -1.0
-            lw = b.wrist_position_device if is_left else (0.0, 0.0, 0.0)
-            lp = b.palm_position_device if is_left else (0.0, 0.0, 0.0)
-            rw = b.wrist_position_device if not is_left else (0.0, 0.0, 0.0)
-            rp = b.palm_position_device if not is_left else (0.0, 0.0, 0.0)
-            lpn = b.palm_normal_device if is_left else (0.0, 0.0, 0.0)
-            lwn = b.wrist_normal_device if is_left else (0.0, 0.0, 0.0)
-            rpn = b.palm_normal_device if not is_left else (0.0, 0.0, 0.0)
-            rwn = b.wrist_normal_device if not is_left else (0.0, 0.0, 0.0)
-            writer.writerow(
-                [
-                    b.tracking_timestamp_us,
-                    f"{l_conf:.4f}",
-                    f"{lw[0]:.6f}",
-                    f"{lw[1]:.6f}",
-                    f"{lw[2]:.6f}",
-                    f"{lp[0]:.6f}",
-                    f"{lp[1]:.6f}",
-                    f"{lp[2]:.6f}",
-                    f"{r_conf:.4f}",
-                    f"{rw[0]:.6f}",
-                    f"{rw[1]:.6f}",
-                    f"{rw[2]:.6f}",
-                    f"{rp[0]:.6f}",
-                    f"{rp[1]:.6f}",
-                    f"{rp[2]:.6f}",
-                    f"{lpn[0]:.6f}",
-                    f"{lpn[1]:.6f}",
-                    f"{lpn[2]:.6f}",
-                    f"{lwn[0]:.6f}",
-                    f"{lwn[1]:.6f}",
-                    f"{lwn[2]:.6f}",
-                    f"{rpn[0]:.6f}",
-                    f"{rpn[1]:.6f}",
-                    f"{rpn[2]:.6f}",
-                    f"{rwn[0]:.6f}",
-                    f"{rwn[1]:.6f}",
-                    f"{rwn[2]:.6f}",
-                ]
-            )
+        if hands_sorted:
+            for h in hands_sorted:
+                left = h.left or HandSideSample()
+                right = h.right or HandSideSample()
+                writer.writerow(
+                    [
+                        h.tracking_timestamp_us,
+                        f"{left.confidence:.4f}",
+                        f"{left.wrist_position_device[0]:.6f}",
+                        f"{left.wrist_position_device[1]:.6f}",
+                        f"{left.wrist_position_device[2]:.6f}",
+                        f"{left.palm_position_device[0]:.6f}",
+                        f"{left.palm_position_device[1]:.6f}",
+                        f"{left.palm_position_device[2]:.6f}",
+                        f"{right.confidence:.4f}",
+                        f"{right.wrist_position_device[0]:.6f}",
+                        f"{right.wrist_position_device[1]:.6f}",
+                        f"{right.wrist_position_device[2]:.6f}",
+                        f"{right.palm_position_device[0]:.6f}",
+                        f"{right.palm_position_device[1]:.6f}",
+                        f"{right.palm_position_device[2]:.6f}",
+                        f"{left.palm_normal_device[0]:.6f}",
+                        f"{left.palm_normal_device[1]:.6f}",
+                        f"{left.palm_normal_device[2]:.6f}",
+                        f"{left.wrist_normal_device[0]:.6f}",
+                        f"{left.wrist_normal_device[1]:.6f}",
+                        f"{left.wrist_normal_device[2]:.6f}",
+                        f"{right.palm_normal_device[0]:.6f}",
+                        f"{right.palm_normal_device[1]:.6f}",
+                        f"{right.palm_normal_device[2]:.6f}",
+                        f"{right.wrist_normal_device[0]:.6f}",
+                        f"{right.wrist_normal_device[1]:.6f}",
+                        f"{right.wrist_normal_device[2]:.6f}",
+                    ]
+                )
+        else:
+            for b in band_sorted:
+                is_left = b.handedness.lower() == "left"
+                l_conf = b.confidence if is_left else -1.0
+                r_conf = b.confidence if not is_left else -1.0
+                lw = b.wrist_position_device if is_left else (0.0, 0.0, 0.0)
+                lp = b.palm_position_device if is_left else (0.0, 0.0, 0.0)
+                rw = b.wrist_position_device if not is_left else (0.0, 0.0, 0.0)
+                rp = b.palm_position_device if not is_left else (0.0, 0.0, 0.0)
+                lpn = b.palm_normal_device if is_left else (0.0, 0.0, 0.0)
+                lwn = b.wrist_normal_device if is_left else (0.0, 0.0, 0.0)
+                rpn = b.palm_normal_device if not is_left else (0.0, 0.0, 0.0)
+                rwn = b.wrist_normal_device if not is_left else (0.0, 0.0, 0.0)
+                writer.writerow(
+                    [
+                        b.tracking_timestamp_us,
+                        f"{l_conf:.4f}",
+                        f"{lw[0]:.6f}",
+                        f"{lw[1]:.6f}",
+                        f"{lw[2]:.6f}",
+                        f"{lp[0]:.6f}",
+                        f"{lp[1]:.6f}",
+                        f"{lp[2]:.6f}",
+                        f"{r_conf:.4f}",
+                        f"{rw[0]:.6f}",
+                        f"{rw[1]:.6f}",
+                        f"{rw[2]:.6f}",
+                        f"{rp[0]:.6f}",
+                        f"{rp[1]:.6f}",
+                        f"{rp[2]:.6f}",
+                        f"{lpn[0]:.6f}",
+                        f"{lpn[1]:.6f}",
+                        f"{lpn[2]:.6f}",
+                        f"{lwn[0]:.6f}",
+                        f"{lwn[1]:.6f}",
+                        f"{lwn[2]:.6f}",
+                        f"{rpn[0]:.6f}",
+                        f"{rpn[1]:.6f}",
+                        f"{rpn[2]:.6f}",
+                        f"{rwn[0]:.6f}",
+                        f"{rwn[1]:.6f}",
+                        f"{rwn[2]:.6f}",
+                    ]
+                )
 
+    if has_21_landmarks:
+        zero_21 = tuple((0.0, 0.0, 0.0) for _ in range(21))
+        with hand_results_path.open("w", newline="", encoding="utf-8") as fh:
+            writer = csv.writer(fh)
+            writer.writerow(HAND_TRACKING_RESULTS_COLUMNS)
+            for h in hands_sorted:
+                left = h.left or HandSideSample()
+                right = h.right or HandSideSample()
+                l_lms = left.landmarks_21_device or zero_21
+                r_lms = right.landmarks_21_device or zero_21
+                lq = normalize_quaternion(left.wrist_quaternion_xyzw)
+                rq = normalize_quaternion(right.wrist_quaternion_xyzw)
+                row: list[Any] = [h.tracking_timestamp_us, f"{left.confidence:.4f}"]
+                for pt in l_lms:
+                    row.extend([f"{pt[0]:.6f}", f"{pt[1]:.6f}", f"{pt[2]:.6f}"])
+                row.append(f"{right.confidence:.4f}")
+                for pt in r_lms:
+                    row.extend([f"{pt[0]:.6f}", f"{pt[1]:.6f}", f"{pt[2]:.6f}"])
+                row.extend(
+                    [
+                        f"{left.wrist_position_device[0]:.6f}",
+                        f"{left.wrist_position_device[1]:.6f}",
+                        f"{left.wrist_position_device[2]:.6f}",
+                        f"{lq[0]:.6f}",
+                        f"{lq[1]:.6f}",
+                        f"{lq[2]:.6f}",
+                        f"{lq[3]:.6f}",
+                        f"{right.wrist_position_device[0]:.6f}",
+                        f"{right.wrist_position_device[1]:.6f}",
+                        f"{right.wrist_position_device[2]:.6f}",
+                        f"{rq[0]:.6f}",
+                        f"{rq[1]:.6f}",
+                        f"{rq[2]:.6f}",
+                        f"{rq[3]:.6f}",
+                        f"{left.palm_normal_device[0]:.6f}",
+                        f"{left.palm_normal_device[1]:.6f}",
+                        f"{left.palm_normal_device[2]:.6f}",
+                        f"{left.wrist_normal_device[0]:.6f}",
+                        f"{left.wrist_normal_device[1]:.6f}",
+                        f"{left.wrist_normal_device[2]:.6f}",
+                        f"{right.palm_normal_device[0]:.6f}",
+                        f"{right.palm_normal_device[1]:.6f}",
+                        f"{right.palm_normal_device[2]:.6f}",
+                        f"{right.wrist_normal_device[0]:.6f}",
+                        f"{right.wrist_normal_device[1]:.6f}",
+                        f"{right.wrist_normal_device[2]:.6f}",
+                    ]
+                )
+                writer.writerow(row)
+
+    hand_record_count = len(hands_sorted) if hands_sorted else len(band_sorted)
     hand_summary_path = hand_dir / "summary.json"
     hand_summary = {
-        "status": "PROXY_NEURAL_BAND_EXPORT" if band_sorted else "NO_HAND_DATA",
-        "record_count": len(band_sorted),
-        "schema_version": "v2_27_columns_with_normals",
-        "source": "meta_neural_band_vdk_proxy",
-        "full_21_keypoints_present": False,
-        "recommended_upgrade": "Run HaMeR or WiLoR on camera-rgb frames + DepthCrafter depth lifting.",
+        "status": (
+            "LOCAL_MPS_HAND_TRACKING_EXPORT"
+            if hands_sorted
+            else ("PROXY_NEURAL_BAND_EXPORT" if band_sorted else "NO_HAND_DATA")
+        ),
+        "record_count": hand_record_count,
+        "schema_version": "v4_155_columns_and_v2_27_columns" if has_21_landmarks else "v2_27_columns_with_normals",
+        "source": "local_mps_hand_tracking_with_band_fusion" if hands_sorted else "meta_neural_band_vdk_proxy",
+        "full_21_keypoints_present": has_21_landmarks,
+        "recommended_upgrade": (
+            "Calibrated against Aria Gen 2 bilateral CV hand tracking for evaluation."
+            if has_21_landmarks
+            else "Run Mnesis Local MPS hand tracking (MediaPipe/WiLoR + depth anchoring)."
+        ),
     }
     hand_summary_path.write_text(json.dumps(hand_summary, indent=2, ensure_ascii=False), encoding="utf-8")
 
@@ -1252,6 +1505,7 @@ def export_aria_mps_bundle(
         "source_type": session.source_type,
         "source_path": session.source_path,
         "quality_tier": session.quality_tier,
+        "canonical_quality_tier": canonical_quality_tier(session.quality_tier),
         "pose_source": session.pose_source,
         "coordinate_frame": {
             "world": "right_handed_z_up_gravity_aligned",
@@ -1300,6 +1554,8 @@ def export_aria_mps_bundle(
         "wrist_and_palm_poses": str(wrist_path),
         "neural_band_events": str(band_events_path),
     }
+    if has_21_landmarks:
+        files_abs["hand_tracking_results"] = str(hand_results_path)
     return ExportReport(
         session_id=session.session_id,
         graph_uid=session.graph_uid,
@@ -1346,6 +1602,8 @@ def validate_aria_mps_bundle(output_dir: str | Path) -> ValidationReport:
     cl_rows = _check_csv("mps/slam/closed_loop_trajectory.csv", CLOSED_LOOP_TRAJECTORY_COLUMNS)
     ol_rows = _check_csv("mps/slam/open_loop_trajectory.csv", OPEN_LOOP_TRAJECTORY_COLUMNS)
     _check_csv("mps/hand_tracking/wrist_and_palm_poses.csv", WRIST_AND_PALM_POSES_COLUMNS)
+    if (root / "mps" / "hand_tracking" / "hand_tracking_results.csv").exists():
+        _check_csv("mps/hand_tracking/hand_tracking_results.csv", HAND_TRACKING_RESULTS_COLUMNS)
     _check_csv("mps/slam/semidense_points.csv.gz", SEMIDENSE_POINTS_COLUMNS, gzipped=True)
 
     # Check monotonic timestamps & unit quaternions on closed_loop_trajectory

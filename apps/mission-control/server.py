@@ -19,6 +19,7 @@ import subprocess
 import sys
 import urllib.error
 import urllib.request
+import uuid
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -107,6 +108,23 @@ class DisplayPushRequest(TargetRequest):
     buzz: bool = True
 
 
+class LocalMpsRunRequest(TargetRequest):
+    """Request payload for launching an offline Local MPS reconstruction job."""
+
+    source_type: Literal["tum", "session", "video"] = "tum"
+    tum_sequence: str | None = "freiburg1_desk"
+    session_dir: str | None = None
+    video_path: str | None = None
+    imu_path: str | None = None
+    backend: Literal["auto", "da3", "colmap", "hybrid", "da3-base+pycolmap_ba", "pi3", "mapanything"] = "auto"
+    stride: int = Field(default=8, ge=1, le=60)
+    max_frames: int = Field(default=120, ge=5, le=600)
+    no_hands: bool = False
+    no_blur: bool = False
+    output_dir: str | None = None
+    push_to_glasses: bool = True
+
+
 # ---------------------------------------------------------------------------
 # Dynamic Module Loader (bridges hyphenated app directories cleanly)
 # ---------------------------------------------------------------------------
@@ -185,6 +203,33 @@ def _truncate_hud_line(text_val: str, limit: int = 40) -> str:
 
 
 @dataclass
+class LocalMpsJob:
+    """Tracks an asynchronous Local MPS subprocess job."""
+
+    job_id: str
+    status: Literal["queued", "running", "succeeded", "failed"]
+    backend: str
+    source_label: str
+    output_dir: str
+    command: list[str]
+    target_req: TargetRequest
+    push_to_glasses: bool = True
+    created_at: str = field(default_factory=lambda: datetime.now(UTC).isoformat())
+    finished_at: str | None = None
+    returncode: int | None = None
+    rrd_path: str | None = None
+    ate_rmse_m: float | None = None
+    point_count: int | None = None
+    frame_count: int | None = None
+    hand_frame_count: int | None = None
+    validation_ok: bool | None = None
+    summary: dict[str, Any] | None = None
+    error: str | None = None
+    glasses_push: dict[str, Any] | None = None
+    task: asyncio.Task[None] | None = None
+
+
+@dataclass
 class MissionState:
     """In-memory mission control telemetry for interactive demos."""
 
@@ -192,9 +237,263 @@ class MissionState:
     gsplat_visited: set[int] = field(default_factory=set)
     robotics_overload_count: int = 0
     last_push: dict[str, Any] | None = None
+    local_mps_jobs: dict[str, LocalMpsJob] = field(default_factory=dict)
 
 
 STATE = MissionState()
+
+PERCEPTION_PYTHON = REPO_ROOT / ".venv-perception" / "bin" / "python"
+LOCAL_MPS_APP = APPS_DIR / "local-mps" / "app.py"
+LOCAL_MPS_STAGE_MARKERS: tuple[tuple[str, str], ...] = (
+    ("ingest", "cache/ingest.json"),
+    ("calib", "cache/calib.json"),
+    ("geometry", "cache/geometry_meta.json"),
+    ("scale_gravity", "cache/scale_gravity.json"),
+    ("points", "cache/points_summary.json"),
+    ("sync", "cache/sync.json"),
+    ("hands", "cache/hands_summary.json"),
+    ("privacy", "cache/privacy.json"),
+    ("export_aria", "mps/slam/closed_loop_trajectory.csv"),
+    ("pat_verify", "cache/pat_verify.json"),
+    ("rerun_rrd", "local_mps.rrd"),
+)
+
+
+def _inspect_local_mps_stages(output_dir: str, status: str) -> dict[str, Any]:
+    """Infer Local MPS stage completion from per-stage cache artifacts."""
+    out = Path(output_dir)
+    completed: list[str] = []
+    for stage_name, rel_marker in LOCAL_MPS_STAGE_MARKERS:
+        if (out / rel_marker).exists():
+            completed.append(stage_name)
+    total = len(LOCAL_MPS_STAGE_MARKERS)
+    if status == "succeeded":
+        current = "done"
+        pct = 100
+    elif status == "failed":
+        current = completed[-1] if completed else "failed"
+        pct = round(len(completed) / total * 100)
+    elif status == "queued":
+        current = "queued"
+        pct = 0
+    else:
+        remaining = [name for name, _ in LOCAL_MPS_STAGE_MARKERS if name not in completed]
+        current = remaining[0] if remaining else "finalizing"
+        pct = round(len(completed) / total * 100)
+    return {
+        "completed": completed,
+        "completed_count": len(completed),
+        "total": total,
+        "current": current,
+        "progress_pct": pct,
+    }
+
+
+def _build_local_mps_command(req: LocalMpsRunRequest, output_dir: str) -> tuple[list[str], str]:
+    """Build subprocess argv for apps/local-mps/app.py."""
+    python_bin = str(PERCEPTION_PYTHON if PERCEPTION_PYTHON.is_file() else Path(sys.executable))
+    cmd = [python_bin, str(LOCAL_MPS_APP)]
+    if req.source_type == "tum":
+        seq = (req.tum_sequence or "freiburg1_desk").strip()
+        cmd.extend(["--tum", seq])
+        label = f"TUM:{seq}"
+    elif req.source_type == "session":
+        if not req.session_dir or not req.session_dir.strip():
+            raise HTTPException(status_code=422, detail="session_dir is required when source_type='session'")
+        cmd.extend(["--session", req.session_dir.strip()])
+        label = f"session:{Path(req.session_dir.strip()).name}"
+    else:
+        if not req.video_path or not req.video_path.strip():
+            raise HTTPException(status_code=422, detail="video_path is required when source_type='video'")
+        cmd.extend(["--video", req.video_path.strip()])
+        if req.imu_path and req.imu_path.strip():
+            cmd.extend(["--imu", req.imu_path.strip()])
+        label = f"video:{Path(req.video_path.strip()).name}"
+
+    cmd.extend(
+        [
+            "--output-dir",
+            output_dir,
+            "--backend",
+            req.backend,
+            "--stride",
+            str(req.stride),
+            "--max-frames",
+            str(req.max_frames),
+        ]
+    )
+    if req.no_hands:
+        cmd.append("--no-hands")
+    if req.no_blur:
+        cmd.append("--no-blur")
+    return cmd, label
+
+
+def _local_mps_subprocess_env() -> dict[str, str]:
+    """Return environment with KMP_DUPLICATE_LIB_OK and mnesis-models cache roots."""
+    models_cache = str(Path.home() / ".cache" / "mnesis-models")
+    env = dict(os.environ)
+    env["KMP_DUPLICATE_LIB_OK"] = "TRUE"
+    env["HF_HOME"] = models_cache
+    env["TORCH_HOME"] = models_cache
+    return env
+
+
+def _parse_local_mps_stdout(stdout_text: str) -> dict[str, Any] | None:
+    """Extract JSON summary printed by apps/local-mps/app.py from stdout."""
+    text_s = stdout_text.strip()
+    if not text_s:
+        return None
+    try:
+        parsed = json.loads(text_s)
+        if isinstance(parsed, dict):
+            return parsed.get("summary") if isinstance(parsed.get("summary"), dict) else parsed
+    except json.JSONDecodeError:
+        pass
+    # Fallback: locate last JSON object block in mixed log stdout
+    idx = text_s.rfind('{"summary"')
+    if idx != -1:
+        try:
+            parsed = json.loads(text_s[idx:])
+            if isinstance(parsed, dict) and isinstance(parsed.get("summary"), dict):
+                return parsed["summary"]
+        except json.JSONDecodeError:
+            pass
+    return None
+
+
+async def _push_local_mps_result(job: LocalMpsJob) -> dict[str, Any]:
+    """Push <=40-char completion HUD & Briefing Card to the selected Visor target."""
+    if not job.push_to_glasses:
+        return {"pushed": False, "skipped": True}
+    try:
+        visor = await connect_visor(job.target_req)
+    except (VisorError, OSError, TimeoutError, ValueError, RuntimeError) as exc:
+        return {"pushed": False, "error": str(exc)}
+
+    calls: list[dict[str, Any]] = []
+    try:
+        if job.status == "succeeded":
+            ate_part = f"ATE {job.ate_rmse_m:.2f}m" if job.ate_rmse_m is not None else "Tier-2"
+            pts_str = str(job.point_count or 0)
+            frames_str = str(job.frame_count or 0)
+            line1 = _truncate_hud_line(f"Local MPS · {ate_part}", 22)
+            line2 = _truncate_hud_line(f"{frames_str}帧 · {pts_str}点", 16)
+            line3 = "PAT就绪 .rrd已出" if job.rrd_path else "重建完成"
+            calls.append(
+                await _safe_visor_call(
+                    visor,
+                    "display.cards.set",
+                    card(
+                        "local-mps",
+                        "Local MPS",
+                        header("Local MPS 完成", icon="sparkles"),
+                        stat(ate_part, f"{frames_str} 帧 · {pts_str} 点"),
+                        progress(1.0, color="#009914"),
+                        layout_field("后端", job.backend),
+                        icon="sparkles",
+                    ),
+                )
+            )
+            calls.append(
+                await _safe_visor_call(
+                    visor,
+                    "display.layout.show",
+                    layout(
+                        column(
+                            text(line1, style="title", color="#D8794F", max_lines=1),
+                            text(line2, style="heading", color="#F4F0E7", max_lines=1),
+                            text(line3, style="meta", color="#009914", max_lines=1),
+                            gap=12,
+                            padding=24,
+                        )
+                    ),
+                )
+            )
+            calls.append(await _safe_visor_call(visor, "band.buzz", {"durationMs": 120, "strength": 180}))
+        else:
+            calls.append(
+                await _safe_visor_call(
+                    visor,
+                    "display.layout.show",
+                    layout(
+                        column(
+                            text("Local MPS 失败", style="title", color=RED, max_lines=1),
+                            text(_truncate_hud_line(job.error or "执行异常", 22), style="heading", color="#F4F0E7", max_lines=1),
+                            text("请查看中控日志", style="meta", color="#857C6E", max_lines=1),
+                            gap=12,
+                            padding=24,
+                        )
+                    ),
+                )
+            )
+            calls.append(await _safe_visor_call(visor, "band.buzz", {"durationMs": 220, "strength": 220}))
+        return {"pushed": True, "calls": calls}
+    finally:
+        await visor.close()
+
+
+async def _execute_local_mps_job(job: LocalMpsJob) -> None:
+    """Run Local MPS subprocess asynchronously and update job status + Visor push."""
+    job.status = "running"
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            *job.command,
+            cwd=str(REPO_ROOT),
+            env=_local_mps_subprocess_env(),
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+        stdout_b, stderr_b = await proc.communicate()
+        stdout_s = stdout_b.decode("utf-8", errors="replace")
+        stderr_s = stderr_b.decode("utf-8", errors="replace")
+        job.returncode = proc.returncode
+        if proc.returncode == 0:
+            summary = _parse_local_mps_stdout(stdout_s) or {}
+            job.summary = summary
+            job.backend = str(summary.get("backend_used") or job.backend)
+            job.rrd_path = summary.get("rrd_path")
+            if not job.rrd_path and (Path(job.output_dir) / "local_mps.rrd").is_file():
+                job.rrd_path = str(Path(job.output_dir) / "local_mps.rrd")
+            job.ate_rmse_m = summary.get("tum_ate_rmse_m")
+            job.point_count = summary.get("point_count")
+            job.frame_count = summary.get("frame_count")
+            job.hand_frame_count = summary.get("hand_frame_count")
+            job.validation_ok = summary.get("validation_ok")
+            job.status = "succeeded"
+        else:
+            err_tail = (stderr_s.strip() or stdout_s.strip() or f"exit code {proc.returncode}")[-500:]
+            job.error = err_tail
+            job.status = "failed"
+    except (OSError, ValueError, RuntimeError) as exc:
+        job.error = str(exc)
+        job.status = "failed"
+    finally:
+        job.finished_at = datetime.now(UTC).isoformat()
+        job.glasses_push = await _push_local_mps_result(job)
+
+
+def _serialize_local_mps_job(job: LocalMpsJob) -> dict[str, Any]:
+    """Serialize a LocalMpsJob with live stage progress for API responses."""
+    return {
+        "ok": job.status != "failed",
+        "job_id": job.job_id,
+        "status": job.status,
+        "backend": job.backend,
+        "source": job.source_label,
+        "output_dir": job.output_dir,
+        "rrd_path": job.rrd_path,
+        "ate_rmse_m": job.ate_rmse_m,
+        "point_count": job.point_count,
+        "frame_count": job.frame_count,
+        "hand_frame_count": job.hand_frame_count,
+        "validation_ok": job.validation_ok,
+        "stages": _inspect_local_mps_stages(job.output_dir, job.status),
+        "error": job.error,
+        "glasses_push": job.glasses_push,
+        "created_at": job.created_at,
+        "finished_at": job.finished_at,
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -921,6 +1220,44 @@ async def api_display_push(req: DisplayPushRequest) -> JSONResponse:
             "rpc_calls": calls,
         }
     )
+
+
+@app.post("/api/local-mps/run")
+async def api_local_mps_run(req: LocalMpsRunRequest | None = None) -> JSONResponse:
+    """Launch an asynchronous Local MPS perception pipeline job in .venv-perception."""
+    body = req or LocalMpsRunRequest()
+    job_id = uuid.uuid4().hex[:10]
+    output_dir = (body.output_dir or f"/tmp/mnesis_local_mps_job_{job_id}").strip()
+    cmd, source_label = _build_local_mps_command(body, output_dir)
+
+    job = LocalMpsJob(
+        job_id=job_id,
+        status="queued",
+        backend=body.backend,
+        source_label=source_label,
+        output_dir=output_dir,
+        command=cmd,
+        target_req=TargetRequest(
+            target=body.target,
+            port=body.port,
+            serial=body.serial,
+            url=body.url,
+            token=body.token,
+        ),
+        push_to_glasses=body.push_to_glasses,
+    )
+    STATE.local_mps_jobs[job_id] = job
+    job.task = asyncio.create_task(_execute_local_mps_job(job))
+    return JSONResponse(_serialize_local_mps_job(job))
+
+
+@app.get("/api/local-mps/status/{job_id}")
+async def api_local_mps_status(job_id: str) -> JSONResponse:
+    """Return live status, stage progress, metrics, and .rrd path for a Local MPS job."""
+    job = STATE.local_mps_jobs.get(job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail=f"Unknown Local MPS job: {job_id}")
+    return JSONResponse(_serialize_local_mps_job(job))
 
 
 @app.post("/api/bee/ingest")

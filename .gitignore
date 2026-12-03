@@ -1,4 +1,6 @@
 .venv/
+.venv-perception/
+third_party/
 .DS_Store
 __pycache__/
 *.pyc

@@ -26,6 +26,8 @@
 | `POST` | `/api/bee/ingest` | 接收中英文对话文本，实时执行 `mnesis-bee` 抽取器并返回待办、日程（`.ics`）、好物雷达与人物记忆，同时自动推送提醒卡至眼镜 |
 | `POST` | `/api/robotics/overload` | 触发机械臂过载告警（推送红色告警 HUD、`notify.post`、`voice.speak` 与 `band.buzz`） |
 | `POST` | `/api/gsplat/step` | 触发高斯扫描视角打卡（推进 36 扇区覆盖率并推送 Next-Best-View HUD 与 Briefing 卡） |
+| `POST` | `/api/local-mps/run` | 异步启动 `.venv-perception/bin/python apps/local-mps/app.py`（自动注入 `KMP_DUPLICATE_LIB_OK=TRUE` 与 `HF_HOME`/`TORCH_HOME=~/.cache/mnesis-models`），完成后自动向当前目标推送 ≤40 字 Briefing 卡片与 HUD |
+| `GET` | `/api/local-mps/status/{job_id}` | 查询 Local MPS 任务状态（`queued/running/succeeded/failed`）、11 阶段进度、输出目录、`.rrd` 路径与 ATE/点数指标 |
 | `GET` | `/design-showcase/` | 静态挂载 `apps/design-showcase/`（Phidias 600×600 光学模拟画廊） |
 
 ## 启动方式

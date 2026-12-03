@@ -763,6 +763,65 @@
         </div>
       </section>
 
+      <!-- Local MPS Offline Perception Pipeline -->
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <div class="label-sans">Local MPS · Workstation Aria-Compatible 3D Reconstruction</div>
+            <h2 class="card-title">Local MPS 离线感知管线</h2>
+          </div>
+          <span class="badge-inline" id="mps-status-badge">空闲</span>
+        </div>
+
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px;">
+          <div>
+            <div class="label-sans" style="margin-bottom:4px;">输入源</div>
+            <select id="mps-source-select" style="width:100%;" onchange="onMpsSourceChange()">
+              <option value="tum:freiburg1_desk">TUM freiburg1_desk（实测基线）</option>
+              <option value="tum:freiburg2_xyz">TUM freiburg2_xyz（高精度基线）</option>
+              <option value="session">自定义 --session (ego-capture 目录)</option>
+              <option value="video">自定义 --video (MP4/MOV 路径)</option>
+            </select>
+          </div>
+          <div>
+            <div class="label-sans" style="margin-bottom:4px;">几何后端</div>
+            <select id="mps-backend-select" style="width:100%;">
+              <option value="auto">auto (da3+pycolmap_ba 胜出方案)</option>
+              <option value="da3">da3 (Depth Anything 3)</option>
+              <option value="colmap">colmap (pycolmap SIFT 基线)</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="mps-custom-path-row" style="display:none; gap: 10px; margin-bottom: 10px;">
+          <input id="mps-custom-path" style="flex:1;" placeholder="/tmp/ego_cap_01 或 /path/to/video.mp4" />
+          <input id="mps-imu-path" style="width: 220px; display:none;" placeholder="可选 --imu jsonl 路径" />
+        </div>
+
+        <div style="display:flex; align-items:center; justify-content:space-between; gap: 12px; flex-wrap:wrap;">
+          <div style="display:flex; gap: 14px; align-items:center; flex-wrap:wrap; font-size: 13px;">
+            <label style="display:inline-flex; align-items:center; gap: 6px; cursor:pointer;">
+              <input type="checkbox" id="mps-no-hands" /> --no-hands（跳过 3D 手部）
+            </label>
+            <label style="display:inline-flex; align-items:center; gap: 6px; cursor:pointer;">
+              <input type="checkbox" id="mps-no-blur" /> --no-blur（跳过 EgoBlur 脱敏）
+            </label>
+          </div>
+          <button class="aegean" id="mps-run-btn" onclick="startLocalMpsJob()">启动 Local MPS 重建</button>
+        </div>
+
+        <div style="margin-top: 12px; background: var(--paper-pure); border: 1px solid var(--border-card); border-radius: var(--radius); padding: 12px 14px;">
+          <div style="display:flex; justify-content:space-between; font-size: 12px; color: var(--stone); margin-bottom: 6px;">
+            <span id="mps-stage-text">尚未运行任务 · 完成后自动推送 ≤40 字卡片至当前眼镜目标</span>
+            <span id="mps-progress-pct">0%</span>
+          </div>
+          <div style="height: 6px; background: var(--sand); border-radius: 3px; overflow: hidden;">
+            <div id="mps-progress-bar" style="height: 100%; width: 0%; background: var(--aegean); transition: width 0.25s ease;"></div>
+          </div>
+          <div id="mps-metrics-box" style="margin-top: 8px; font-size: 12px; color: var(--soft-ink); word-break: break-all;"></div>
+        </div>
+      </section>
+
       <!-- Interactive Robotics Overload & 4DGS Step -->
       <section class="card">
         <div class="card-header">
@@ -1040,6 +1099,114 @@
       a.download = "mnesis-bee-event.ics";
       a.click();
       URL.revokeObjectURL(url);
+    }
+
+    let mpsPollTimer = null;
+
+    function onMpsSourceChange() {
+      const val = document.getElementById("mps-source-select").value;
+      const row = document.getElementById("mps-custom-path-row");
+      const pathInput = document.getElementById("mps-custom-path");
+      const imuInput = document.getElementById("mps-imu-path");
+      if (val === "session") {
+        row.style.display = "flex";
+        pathInput.placeholder = "输入 ego-capture 会话目录路径（如 /tmp/ego_cap_01）";
+        imuInput.style.display = "none";
+      } else if (val === "video") {
+        row.style.display = "flex";
+        pathInput.placeholder = "输入本地视频路径（如 /tmp/demo.mp4）";
+        imuInput.style.display = "inline-block";
+      } else {
+        row.style.display = "none";
+      }
+    }
+
+    function renderMpsStatus(data) {
+      const badge = document.getElementById("mps-status-badge");
+      const stageText = document.getElementById("mps-stage-text");
+      const pctEl = document.getElementById("mps-progress-pct");
+      const bar = document.getElementById("mps-progress-bar");
+      const metrics = document.getElementById("mps-metrics-box");
+
+      const st = data.status || "queued";
+      const stages = data.stages || {};
+      const pct = stages.progress_pct ?? 0;
+
+      badge.textContent = st === "succeeded" ? "已完成" : (st === "failed" ? "失败" : (st === "running" ? "运行中" : "排队中"));
+      badge.className = "badge-inline " + (st === "succeeded" ? "ok" : (st === "failed" ? "warn" : ""));
+      pctEl.textContent = `${pct}%`;
+      bar.style.width = `${pct}%`;
+      stageText.textContent = `Job ${data.job_id} · 阶段：${stages.current || st} (${stages.completed_count ?? 0}/${stages.total ?? 11})`;
+
+      const lines = [];
+      if (data.output_dir) lines.push(`输出目录：${data.output_dir}`);
+      if (data.rrd_path) lines.push(`Rerun .rrd：${data.rrd_path}`);
+      if (data.ate_rmse_m != null || data.point_count != null) {
+        const ate = data.ate_rmse_m != null ? `ATE ${Number(data.ate_rmse_m).toFixed(4)}m` : "ATE —";
+        lines.push(`指标：${ate} · 帧数 ${data.frame_count ?? "—"} · 点云 ${data.point_count ?? "—"} · 后端 ${data.backend || "—"}`);
+      }
+      if (data.error) lines.push(`错误：${data.error}`);
+      metrics.innerHTML = lines.map(l => `<div>${l}</div>`).join("");
+    }
+
+    async function pollLocalMpsJob(jobId) {
+      try {
+        const resp = await fetch(`/api/local-mps/status/${jobId}`);
+        const data = await resp.json();
+        renderMpsStatus(data);
+        if (data.status === "succeeded" || data.status === "failed") {
+          if (mpsPollTimer) {
+            clearInterval(mpsPollTimer);
+            mpsPollTimer = null;
+          }
+          document.getElementById("mps-run-btn").disabled = false;
+          logJson(`GET /api/local-mps/status/${jobId}`, data);
+        }
+      } catch (e) {
+        logJson("Local MPS 状态轮询失败", { error: String(e) });
+      }
+    }
+
+    async function startLocalMpsJob() {
+      const sel = document.getElementById("mps-source-select").value;
+      const backend = document.getElementById("mps-backend-select").value;
+      const no_hands = document.getElementById("mps-no-hands").checked;
+      const no_blur = document.getElementById("mps-no-blur").checked;
+      const payload = { backend, no_hands, no_blur, push_to_glasses: true };
+
+      if (sel.startsWith("tum:")) {
+        payload.source_type = "tum";
+        payload.tum_sequence = sel.slice(4);
+      } else if (sel === "session") {
+        const p = document.getElementById("mps-custom-path").value.trim();
+        if (!p) { alert("请输入 --session 目录路径"); return; }
+        payload.source_type = "session";
+        payload.session_dir = p;
+      } else {
+        const p = document.getElementById("mps-custom-path").value.trim();
+        if (!p) { alert("请输入 --video 文件路径"); return; }
+        payload.source_type = "video";
+        payload.video_path = p;
+        const imu = document.getElementById("mps-imu-path").value.trim();
+        if (imu) payload.imu_path = imu;
+      }
+
+      document.getElementById("mps-run-btn").disabled = true;
+      const resp = await fetch("/api/local-mps/run", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(getTargetBody(payload)),
+      });
+      const data = await resp.json();
+      logJson("POST /api/local-mps/run", data);
+      if (!resp.ok) {
+        document.getElementById("mps-run-btn").disabled = false;
+        alert(`启动失败：${data.detail || resp.status}`);
+        return;
+      }
+      renderMpsStatus(data);
+      if (mpsPollTimer) clearInterval(mpsPollTimer);
+      mpsPollTimer = setInterval(() => pollLocalMpsJob(data.job_id), 2000);
     }
 
     async function triggerOverload() {

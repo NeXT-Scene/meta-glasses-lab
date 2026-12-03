@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import sys
 from pathlib import Path
 from typing import Any
@@ -77,6 +78,7 @@ def client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
     mc.STATE.gsplat_visited.clear()
     mc.STATE.gsplat_sector_idx = 0
     mc.STATE.robotics_overload_count = 0
+    mc.STATE.local_mps_jobs.clear()
     return TestClient(mc.app)
 
 
@@ -276,3 +278,118 @@ def test_probe_visor_adb_ready_detects_listening_socket(monkeypatch: pytest.Monk
     assert res["visor_installed"] is True
     assert res["developer_mode_listening"] is True
     assert "真机就绪" in res["status_label"]
+
+
+def test_local_mps_run_and_status_lifecycle(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    captured: dict[str, Any] = {}
+    out_dir = tmp_path / "mps_out"
+
+    class _FakeSubprocess:
+        def __init__(self, returncode: int, stdout_bytes: bytes, stderr_bytes: bytes = b"") -> None:
+            self.returncode = returncode
+            self._stdout = stdout_bytes
+            self._stderr = stderr_bytes
+
+        async def communicate(self) -> tuple[bytes, bytes]:
+            (out_dir / "cache").mkdir(parents=True, exist_ok=True)
+            (out_dir / "cache" / "ingest.json").write_text("{}", encoding="utf-8")
+            (out_dir / "cache" / "pat_verify.json").write_text("{}", encoding="utf-8")
+            (out_dir / "local_mps.rrd").write_bytes(b"RRD")
+            return self._stdout, self._stderr
+
+    summary_payload = {
+        "summary": {
+            "session_id": "tum-desk",
+            "output_dir": str(out_dir),
+            "backend_used": "da3+pycolmap_ba",
+            "quality_tier": "tier2_display_local_mps",
+            "frame_count": 110,
+            "point_count": 25000,
+            "hand_frame_count": 0,
+            "privacy_stats": {"frames_processed": 110},
+            "sync_offset_s": 0.0,
+            "validation_ok": True,
+            "pat_reader_check": {"closed_loop_trajectory": 110},
+            "rrd_path": str(out_dir / "local_mps.rrd"),
+            "tum_ate_rmse_m": 0.02935,
+        }
+    }
+
+    async def fake_create_subprocess_exec(*cmd: str, **kwargs: Any) -> _FakeSubprocess:
+        captured["cmd"] = list(cmd)
+        captured["env"] = kwargs.get("env", {})
+        return _FakeSubprocess(0, json.dumps(summary_payload).encode("utf-8"))
+
+    monkeypatch.setattr(mc.asyncio, "create_subprocess_exec", fake_create_subprocess_exec)
+
+    r_run = client.post(
+        "/api/local-mps/run",
+        json={
+            "target": "fake",
+            "port": 8099,
+            "source_type": "tum",
+            "tum_sequence": "freiburg1_desk",
+            "backend": "auto",
+            "no_hands": True,
+            "no_blur": True,
+            "output_dir": str(out_dir),
+        },
+    )
+    assert r_run.status_code == 200
+    d_run = r_run.json()
+    job_id = d_run["job_id"]
+    assert d_run["output_dir"] == str(out_dir)
+
+    r_status = client.get(f"/api/local-mps/status/{job_id}")
+    assert r_status.status_code == 200
+    d_status = r_status.json()
+    assert d_status["status"] == "succeeded"
+    assert d_status["ate_rmse_m"] == pytest.approx(0.02935)
+    assert d_status["point_count"] == 25000
+    assert d_status["rrd_path"] == str(out_dir / "local_mps.rrd")
+    assert d_status["glasses_push"]["pushed"] is True
+    assert captured["env"]["KMP_DUPLICATE_LIB_OK"] == "TRUE"
+    assert "mnesis-models" in captured["env"]["HF_HOME"]
+    assert "mnesis-models" in captured["env"]["TORCH_HOME"]
+    assert "--no-hands" in captured["cmd"]
+    assert "--no-blur" in captured["cmd"]
+
+
+def test_local_mps_status_unknown_job_and_missing_path(client: TestClient) -> None:
+    assert client.get("/api/local-mps/status/doesnotexist").status_code == 404
+    assert client.post("/api/local-mps/run", json={"source_type": "session"}).status_code == 422
+    assert client.post("/api/local-mps/run", json={"source_type": "video"}).status_code == 422
+
+
+def test_local_mps_failed_job_reports_error(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    class _FailProc:
+        returncode = 1
+
+        async def communicate(self) -> tuple[bytes, bytes]:
+            return b"", b"RuntimeError: synthetic backend failure"
+
+    async def fake_fail(*_cmd: str, **_kwargs: Any) -> _FailProc:
+        return _FailProc()
+
+    monkeypatch.setattr(mc.asyncio, "create_subprocess_exec", fake_fail)
+    r_run = client.post(
+        "/api/local-mps/run",
+        json={"source_type": "tum", "tum_sequence": "freiburg1_desk", "output_dir": str(tmp_path / "fail_out")},
+    )
+    assert r_run.status_code == 200
+    job_id = r_run.json()["job_id"]
+
+    r_status = client.get(f"/api/local-mps/status/{job_id}")
+    assert r_status.status_code == 200
+    d = r_status.json()
+    assert d["status"] == "failed"
+    assert "synthetic backend failure" in (d["error"] or "")
+    assert d["glasses_push"]["pushed"] is True

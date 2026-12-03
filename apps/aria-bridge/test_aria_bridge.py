@@ -39,11 +39,20 @@ from quality_gate import (
 )
 from vrs_mps_bridge import (
     CLOSED_LOOP_TRAJECTORY_COLUMNS,
+    HAND_TRACKING_RESULTS_COLUMNS,
     OPEN_LOOP_TRAJECTORY_COLUMNS,
+    QUALITY_TIER_LEGACY_SFM_DEPTHCRAFTER,
+    QUALITY_TIER_LOCAL_MPS,
     SEMIDENSE_POINTS_COLUMNS,
     WRIST_AND_PALM_POSES_COLUMNS,
+    HandPoseFrame,
+    HandSideSample,
+    Point3DSample,
     build_demo_session,
+    build_local_mps_session,
+    canonical_quality_tier,
     export_aria_mps_bundle,
+    is_tier2_quality,
     load_gsplat_scanner_session,
     load_vdk_session,
     rotation_matrix_to_quaternion_xyzw,
@@ -284,3 +293,52 @@ def test_cli_arg_resolution() -> None:
     adb_args = parser.parse_args(["--adb", "--serial", "3A231FDJG0008A"])
     assert bridge_app.resolve_mode(adb_args) == "adb"
     assert adb_args.serial == "3A231FDJG0008A"
+
+
+def test_build_local_mps_session_tier2_and_21kp_hands(tmp_path: Path) -> None:
+    assert canonical_quality_tier(QUALITY_TIER_LEGACY_SFM_DEPTHCRAFTER) == QUALITY_TIER_LOCAL_MPS
+    assert is_tier2_quality(QUALITY_TIER_LOCAL_MPS) is True
+    assert is_tier2_quality(QUALITY_TIER_LEGACY_SFM_DEPTHCRAFTER) is True
+
+    poses = np.repeat(np.eye(4)[None, :, :], 4, axis=0)
+    for idx in range(4):
+        poses[idx, :3, 3] = [0.1 * idx, 0.0, 1.5]
+    timestamps = [100_000 * (i + 1) for i in range(4)]
+    lms = tuple((0.01 * j, -0.02, 0.4 + 0.005 * j) for j in range(21))
+    hand_frames = [
+        HandPoseFrame(
+            tracking_timestamp_us=timestamps[0],
+            right=HandSideSample(
+                confidence=0.92,
+                wrist_position_device=(0.1, -0.1, 0.4),
+                palm_position_device=(0.12, -0.08, 0.45),
+                palm_normal_device=(0.0, 0.0, 1.0),
+                wrist_normal_device=(0.0, 1.0, 0.0),
+                landmarks_21_device=lms,
+            ),
+        )
+    ]
+
+    session = build_local_mps_session(
+        session_id="local-mps-test",
+        timestamps_us=timestamps,
+        poses_t_world_cam=poses,
+        frame_paths=[f"frames/f{i}.png" for i in range(4)],
+        hand_poses=hand_frames,
+        points_3d=[Point3DSample(uid=1, position_world=(0.0, 0.0, 2.0))],
+        pose_source="local_mps_da3_ba",
+    )
+    assert session.quality_tier == QUALITY_TIER_LOCAL_MPS
+    report = export_aria_mps_bundle(session, tmp_path)
+    validation = validate_aria_mps_bundle(tmp_path)
+    assert validation.ok, validation.errors
+    assert "hand_tracking_results" in report.files
+
+    with (tmp_path / "mps" / "hand_tracking" / "hand_tracking_results.csv").open(encoding="utf-8") as fh:
+        header = tuple(next(csv.reader(fh)))
+    assert header == HAND_TRACKING_RESULTS_COLUMNS
+    assert len(header) == 155
+
+    ego = json.loads((tmp_path / "ego_manifest.json").read_text(encoding="utf-8"))
+    assert ego["quality_tier"] == QUALITY_TIER_LOCAL_MPS
+    assert ego["canonical_quality_tier"] == QUALITY_TIER_LOCAL_MPS

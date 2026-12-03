@@ -1,0 +1,110 @@
+{
+  "schema_version": "mnesis.third_party_lock.v1",
+  "updated_at": "2026-12-04",
+  "selected_defaults": {
+    "geometry": "da3-base+pycolmap_ba (HybridLearnedBaBackend -> depth-anything/DA3-BASE + pycolmap 4.2.1)",
+    "hands": "mediapipe (HandLandmarker float16 + Neural Band fusion)",
+    "privacy": "egoblur (official .jit if user-supplied; Apache-2.0 mediapipe_blazeface fallback)"
+  },
+  "policy": {
+    "model_cache_root": "~/.cache/mnesis-models",
+    "dataset_cache_root": "~/.cache/mnesis-datasets",
+    "min_free_disk_gb": 10.0,
+    "commercial_license_preferred": true,
+    "forbidden_without_manual_consent": [
+      "MANO (manual academic registration at https://mano.is.tue.mpg.de/)",
+      "EgoBlur .jit weights (manual email license form at https://www.projectaria.com/tools/egoblur/)"
+    ],
+    "excluded_non_commercial_weights": [
+      "DA3-LARGE / DA3-GIANT (CC-BY-NC-4.0)",
+      "Pi3 / Pi3X weights (CC-BY-NC-4.0)"
+    ]
+  },
+  "repositories": [
+    {
+      "name": "projectaria_tools",
+      "url": "https://github.com/facebookresearch/projectaria_tools",
+      "version_or_sha": "2.4.0 (installed) / 2.4.1 (upstream schema ref)",
+      "license": "Apache-2.0",
+      "commercial_ok": true,
+      "status": "active",
+      "role": "Official Aria MPS C++/Python readers & schema ground truth"
+    },
+    {
+      "name": "Depth-Anything-3",
+      "url": "https://github.com/ByteDance-Seed/Depth-Anything-3",
+      "version_or_sha": "3d835ec1a5802d64a8b8b15f817a1ab54809bfe4",
+      "license": "Apache-2.0 (code + DA3-BASE / DA3-SMALL weights)",
+      "commercial_ok": true,
+      "status": "winner_default",
+      "weights_disk_gib": 0.504,
+      "role": "Winning geometry frontend (depth-anything/DA3-BASE on Apple Silicon MPS) paired with pycolmap BA"
+    },
+    {
+      "name": "colmap / pycolmap",
+      "url": "https://github.com/colmap/colmap",
+      "version_or_sha": "pycolmap==4.2.1",
+      "license": "BSD-3-Clause",
+      "commercial_ok": true,
+      "status": "winner_default",
+      "role": "Global Bundle Adjustment refiner (da3-base+pycolmap_ba) and SIFT SfM baseline"
+    },
+    {
+      "name": "map-anything",
+      "url": "https://github.com/facebookresearch/map-anything",
+      "version_or_sha": "3d10cf7a3016fc0f9bb13a071ee66c47b10be0d9",
+      "license": "Apache-2.0 (code + facebook/map-anything-apache weights)",
+      "commercial_ok": true,
+      "status": "optional_adapter",
+      "weights_disk_gib": 4.58,
+      "role": "Optional feed-forward 3D reconstruction adapter (heavier footprint; kept optional)"
+    },
+    {
+      "name": "Pi3",
+      "url": "https://github.com/yyfz/Pi3",
+      "version_or_sha": "a65e87ee9fb84ee4fd7a15ff8d8a26d16119da99",
+      "license": "BSD-3-Clause (code) / CC-BY-NC-4.0 (weights - non-commercial)",
+      "commercial_ok": false,
+      "status": "rejected_non_commercial",
+      "weights_disk_gib": 3.57,
+      "role": "Evaluated in geometry bake-off; excluded from default due to CC-BY-NC-4.0 weights and slow non-CUDA RoPE2D"
+    },
+    {
+      "name": "mediapipe",
+      "url": "https://github.com/google-ai-edge/mediapipe",
+      "version_or_sha": "mediapipe==1.2.3 (hand_landmarker.task float16 + blaze_face_short_range.tflite)",
+      "license": "Apache-2.0",
+      "commercial_ok": true,
+      "status": "winner_default",
+      "weights_disk_gib": 0.008,
+      "role": "Default zero-license 21-keypoint hand landmarker (35.7 FPS @1080p) and commercial face blur fallback"
+    },
+    {
+      "name": "WiLoR",
+      "url": "https://github.com/rolpotamias/WiLoR",
+      "version_or_sha": "optional-plugin (requires user-supplied MANO)",
+      "license": "MIT / MANO non-commercial academic license required",
+      "commercial_ok": false,
+      "status": "optional_skipped_without_mano",
+      "role": "Optional high-precision 3D hand mesh backend; gracefully skipped unless MANO_MODEL_DIR is supplied"
+    },
+    {
+      "name": "EgoBlur",
+      "url": "https://github.com/facebookresearch/EgoBlur",
+      "version_or_sha": "28133e56a98e11fcce591dcd1d502a45b09d8fab (v2.0.1)",
+      "license": "Apache-2.0",
+      "commercial_ok": true,
+      "status": "active_with_apache_fallback",
+      "role": "Egocentric face & license plate anonymization (.jit weights via manual Meta form; Apache-2.0 MediaPipe/OpenCV fallback active by default)"
+    },
+    {
+      "name": "rerun-sdk",
+      "url": "https://github.com/rerun-io/rerun",
+      "version_or_sha": "rerun-sdk==0.33.0",
+      "license": "Apache-2.0 OR MIT",
+      "commercial_ok": true,
+      "status": "active",
+      "role": "3D trajectory, camera frustum, RGB keyframe, point cloud, and hand visualization (.rrd export)"
+    }
+  ]
+}

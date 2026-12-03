@@ -32,6 +32,9 @@ from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 VENV_PYTHON = REPO_ROOT / ".venv" / "bin" / "python"
+PERCEPTION_PYTHON = REPO_ROOT / ".venv-perception" / "bin" / "python"
+MODELS_CACHE_DIR = Path(os.environ.get("HF_HOME") or (Path.home() / ".cache" / "mnesis-models"))
+DATASETS_CACHE_DIR = Path(os.environ.get("MNESIS_DATASETS_DIR") or (Path.home() / ".cache" / "mnesis-datasets"))
 VISOR_CLI = (
     REPO_ROOT
     / "repos"
@@ -479,6 +482,127 @@ def check_ollama() -> CheckResult:
     )
 
 
+def _dir_size_bytes(path: Path) -> int:
+    if not path.exists():
+        return 0
+    total = 0
+    for root, _dirs, files in os.walk(path):
+        for fname in files:
+            try:
+                total += (Path(root) / fname).stat().st_size
+            except OSError:
+                pass
+    return total
+
+
+def check_disk_and_caches() -> CheckResult:
+    usage = shutil.disk_usage(Path.home())
+    free_gb = usage.free / (1024**3)
+    models_bytes = _dir_size_bytes(MODELS_CACHE_DIR)
+    models_mb = models_bytes / (1024**2)
+    tum_root = DATASETS_CACHE_DIR / "tum"
+    tum_seqs = [
+        name
+        for name in ("rgbd_dataset_freiburg1_desk", "rgbd_dataset_freiburg2_xyz")
+        if (tum_root / name / "rgb.txt").is_file()
+    ]
+
+    if free_gb < 10.0:
+        status = "FAIL"
+    elif free_gb < 15.0:
+        status = "WARN"
+    else:
+        status = "OK"
+
+    summary = (
+        f"Free disk: {free_gb:.1f} GiB | mnesis-models: {models_mb:.1f} MiB | "
+        f"TUM sequences: {', '.join(tum_seqs) if tum_seqs else 'none cached'}"
+    )
+    return CheckResult(
+        "disk_and_caches",
+        status,
+        summary,
+        {
+            "free_gb": round(free_gb, 2),
+            "models_cache_dir": str(MODELS_CACHE_DIR),
+            "models_cache_bytes": models_bytes,
+            "datasets_cache_dir": str(DATASETS_CACHE_DIR),
+            "tum_sequences": tum_seqs,
+        },
+    )
+
+
+def check_perception_venv() -> CheckResult:
+    if not PERCEPTION_PYTHON.is_file():
+        return CheckResult(
+            "perception_venv",
+            "WARN",
+            ".venv-perception not created yet (run `bash tools/setup_perception.sh`)",
+            {"python": str(PERCEPTION_PYTHON), "exists": False},
+        )
+    mods = [
+        "torch",
+        "torchvision",
+        "cv2",
+        "av",
+        "pycolmap",
+        "mediapipe",
+        "rerun",
+        "evo",
+        "projectaria_tools",
+        "huggingface_hub",
+        "scipy",
+        "PIL",
+        "visor_kit",
+    ]
+    probe = (
+        "import importlib, json; "
+        f"mods={mods!r}; "
+        "res={}; errs={}; "
+        "\nfor m in mods:\n"
+        "  try:\n"
+        "    importlib.import_module(m); res[m]=True\n"
+        "  except Exception as e:\n"
+        "    res[m]=False; errs[m]=str(e)\n"
+        "mps = False\n"
+        "if res.get('torch'):\n"
+        "  import torch; mps = bool(torch.backends.mps.is_available())\n"
+        "print(json.dumps({'imports': res, 'errors': errs, 'mps_available': mps}))"
+    )
+    probe_env = os.environ.copy()
+    probe_env.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
+    try:
+        res = subprocess.run(
+            [str(PERCEPTION_PYTHON), "-c", probe],
+            env=probe_env,
+            capture_output=True,
+            text=True,
+            timeout=25.0,
+            check=False,
+        )
+        rc, out, err = res.returncode, res.stdout.strip(), res.stderr.strip()
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        rc, out, err = 1, "", str(exc)
+    if rc != 0:
+        return CheckResult("perception_venv", "FAIL", f"Failed probing .venv-perception: {err}")
+    data = json.loads(out)
+    missing = [m for m, ok in data["imports"].items() if not ok]
+    mps_ok = bool(data.get("mps_available"))
+    if missing:
+        return CheckResult(
+            "perception_venv",
+            "WARN",
+            f".venv-perception missing: {', '.join(missing)} (MPS={mps_ok})",
+            {"python": str(PERCEPTION_PYTHON), **data},
+        )
+    return CheckResult(
+        "perception_venv",
+        "OK" if mps_ok else "WARN",
+        f".venv-perception ready ({len(mods)} modules verified, PyTorch MPS={mps_ok})",
+        {"python": str(PERCEPTION_PYTHON), **data},
+    )
+
+
 def check_lan_ip() -> CheckResult:
     lan_ip = None
     if sys.platform == "darwin":
@@ -498,6 +622,8 @@ def check_lan_ip() -> CheckResult:
 def run_all_checks() -> dict[str, Any]:
     checks = [
         check_venv_packages(),
+        check_perception_venv(),
+        check_disk_and_caches(),
         check_java_and_visor(),
         check_fake_visor(),
         check_adb_and_pixel(),
