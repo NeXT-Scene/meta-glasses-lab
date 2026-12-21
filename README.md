@@ -4,6 +4,12 @@
 
 ---
 
+## 在本机测试空间识别
+
+**接手开发请先读 [空间助手云端交接](docs/spatial-ai-handoff.md)**，其中包含可复现命令、实验数据、真机验收计划和本地排障记录。
+
+使用 Python 3.11–3.13，在仓库根目录运行 `python3 start_spatial.py`。默认只监听本机 8770 端口。首次使用会建立独立虚拟环境并下载校验模型。选择「咖啡桌」和「开始识别」，输入「杯子在哪」。支持图片、视频、摄像头和实验性 Visor ADB 输入。[安装、真机接入和已知限制](apps/spatial_ai/README.md)
+
 ## 🧭 文档与架构导航
 
 ### 核心规划、实测手册与调研报告（`docs/`）
@@ -34,6 +40,7 @@
 
 | 模块路径 | 对应产品线 / 职能 | 核心能力 |
 |---|---|---|
+| [`apps/spatial_ai/`](apps/spatial_ai/README.md) | 空间识别与找物 | CPU 物体检测、相对深度、会话记忆、FakeVisor 和实验性 ADB 输入输出 |
 | `apps/shared/` | 公共双模底座 | `connect_auto`（fake/adb/network）、`probe_adb_visor_status`、Phidias HUD 主题与 `≤ 40` 字校验、可插拔 AI Provider |
 | [`apps/design-showcase/`](apps/design-showcase/README.md) | 光学设计画廊 | 零依赖 `600×600` `mix-blend-mode: screen` 透视模拟、五大场景交互与红线检测 |
 | [`apps/robotics-cockpit/`](apps/robotics-cockpit/README.md) | 产品线 A · 具身遥操 | AIRBOT 12-DOF 仿真/`rosbridge`、LeRobot Episode 盲操采集与过载声光震动告警 |

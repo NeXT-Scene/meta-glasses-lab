@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,"><title>视野 · Mnesis 空间助手</title>
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<header><div class="wrap top">
+<div class="brand"><svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M3 12V4h8m10 0h8v8m0 8v8h-8m-10 0H3v-8"/><circle cx="16" cy="16" r="6"/></svg> MNESIS <span> /　空间助手</span></div>
+<div class="privacy">●　仅本机处理</div></div></header>
+<main class="wrap">
+<div class="hero"><div><div class="kicker">SPATIAL VISION　 /　01</div><h1>视野与找物</h1></div>
+<div class="modes" id="modes"><button data-source="sample" class="selected">内置样例</button><button data-source="file">本地文件</button><button data-source="camera">摄像头</button><button data-source="adb">眼镜</button></div></div>
+<div class="grid">
+<section>
+<div class="feed">
+<div class="feedbar"><span id="state" role="status">载入中</span><span id="stats">YOLOX-Tiny　 /　MiDaS</span></div>
+<div id="viewport"><canvas id="view" width="900" height="600" aria-label="当前画面及识别框"></canvas><span id="legend" hidden>远　<i></i>　近</span></div>
+<div class="controls">
+<div id="samples"><button id="coffee" class="active">咖啡桌</button><button id="chelsea">猫咪</button></div>
+<label hidden id="picker" class="file">选择图片或视频<input type="file" id="file" accept="image/jpeg,image/png,image/webp,video/*"></label>
+<span id="device"></span>
+<button id="start" class="primary" disabled>开始识别</button>
+</div>
+</div>
+<p id="notice" role="alert"></p>
+<div class="options">
+<label><input type="checkbox" id="depth" checked> 估计相对远近</label>
+<label><input type="checkbox" id="overlay"> 叠加深度图</label>
+<label>反馈至 <select id="output"><option value="screen">本机预览</option><option value="fake">FakeVisor</option><option value="adb">ADB 真机</option></select></label>
+</div>
+<p class="note">深度颜色只在当前帧内可比。远近由框中心区域估算，遮挡会影响结果。请勿用于测距或避障。</p>
+</section>
+<aside>
+<section class="panel">
+<div class="heading"><h2>寻找目标</h2><span class="caption">80 类</span></div>
+<select id="target" aria-label="寻找目标"><option value="0">自动选择主体</option></select>
+<form id="search"><input id="question" aria-label="输入找物问题" placeholder="试试「杯子在哪？」" maxlength="60"><button>查找</button></form>
+<p id="answer" class="note" role="status"></p>
+<div class="hud"><div class="hudlabel"><span>◉　镜片预览</span><span id="sync">本机</span></div><strong id="hint" aria-live="polite">等待识别</strong><small id="sub">选择画面后点击开始识别</small></div>
+<div class="heading"><h2>当前画面</h2><span id="count">0</span></div>
+<div id="items" class="list"></div>
+</section>
+<section class="panel">
+<div class="heading"><h2>上次看到</h2><button class="plain" id="clear">清空记录</button></div>
+<div id="history" class="list"></div>
+<p class="note">点击物品可切换目标。记录只保留在此标签页，刷新即清空。</p>
+</section>
+</aside></div>
+<footer>MNESIS　 /　EGOWEAR LAB <span>LOCAL EDITION　·　01</span></footer>
+</main>
+<video id="video" hidden muted playsinline></video>
+</body></html>

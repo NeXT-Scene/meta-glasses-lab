@@ -56,6 +56,8 @@ DEFAULT_VISOR_PORT = int(os.environ.get("VISOR_PORT", "8099"))
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from apps.spatial_ai.server import app as spatial_app  # noqa: E402
+
 
 # ---------------------------------------------------------------------------
 # Request / Response Schemas
@@ -1092,6 +1094,8 @@ app = FastAPI(
     description="Full-stack control center for Meta Ray-Ban Display & EgoWear OS demos.",
     version="0.1.0",
 )
+
+app.mount("/spatial", spatial_app)
 
 app.mount(
     "/design-showcase",
