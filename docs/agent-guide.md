@@ -1,6 +1,10 @@
 # Agent Guide — 给 Codex / Antigravity / Claude Code 的项目说明
 
-> 原拟为根目录 `AGENTS.md`，因该文件名受系统保护而改用本文档；各 AI 工具侧链到本文件即可。
+> 根目录 [AGENTS.md](../AGENTS.md) 提供快速入口，本文保留跨工具开发约定。
+
+## 空间助手接手入口
+
+开发 `apps/spatial_ai/` 或中控台 `/spatial/` 前，先读 [云端交接](spatial-ai-handoff.md) 与 [ADR-0007](decisions/0007-spatial-ai-cpu.md)。快速自检用 `python3 start_spatial.py --check`。完整测试需要把可选推理依赖装进执行 pytest 的同一环境。仅运行根目录 `make install` 会缺少空间推理依赖。
 
 ## 这个仓库是什么
 

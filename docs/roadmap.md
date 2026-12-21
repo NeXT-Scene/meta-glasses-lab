@@ -46,6 +46,7 @@
 
 - **目标：** 验证零音频留存个人记忆助手、空间寻物及 3 个 P0 脑洞原型（见 [ADR-0003](decisions/0003-privacy-first-ephemeral-audio-bee.md) 与 [创意目录](creative-ideas-catalog.md)）。
 - **核心交付：**
+  - **[空间助手本地测试版](spatial-ai-handoff.md)**（`apps/spatial_ai/`）已验证 CPU 识别、相对深度、会话找物和模拟 HUD。下一步按 Phase 4 验证相机与显示并发、时延和稳定性。
   - **第一视角识物与空间记忆（`apps/vision-copilot/`）：** `memory_store.py`（SQLite FTS5 空间物品库）+ `app.py`（拍照帧识物、≤ 40 字三行高对比回显、自然语言寻物检索）。
   - **Mnesis Bee（`apps/mnesis-bee/`）：** `extractor.py`（零原始音频落盘流式抽取器：To-Do / `.ics` 日程 / 好物雷达 / 人物 CRM + Markdown Daily Digest）+ `app.py`（Mute Zone 开关、`band.buzz` 轻震 + 捏合确认归档）。
   - **Fun Lab（`apps/fun-lab/`）：** `stage_midi_hud.py`（CoreMIDI / Keystation / MPK Mini / FLOW 8 舞台提词）、`pitch_coach_hud.py`（路演 WPM 与口头禅教练）、`semg_focus_reflex.py`（Neural Band 呼吸番茄钟与手势反应标定）。
